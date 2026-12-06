@@ -1,0 +1,25 @@
+{
+  "manifest_version": "0.3",
+  "name": "popui",
+  "display_name": "PopUI",
+  "version": "0.2.0",
+  "description": "Interfaces the model writes at call time, shown inline, with state the user and the model share.",
+  "author": { "name": "Kelvin Nishikawa", "url": "https://github.com/kelnishi" },
+  "repository": { "type": "git", "url": "https://github.com/kelnishi/PopUI" },
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "dist/server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/server.js"]
+    }
+  },
+  "tools": [
+    { "name": "popui_show", "description": "Show an interface inline, from a panel spec or a saved name." },
+    { "name": "popui_save", "description": "Compile and save a TSX component as an interface." },
+    { "name": "popui_get", "description": "Read an interface's state, or list saved interfaces." },
+    { "name": "popui_set", "description": "Patch or replace an interface's state." }
+  ],
+  "compatibility": { "runtimes": { "node": ">=20" } }
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PopUI</title>
+<style type="text/tailwindcss">
+/* The host sets data-theme on the root element; dark: follows it. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+</style>
+<style>
+html, body { margin: 0; background: transparent; }
+body {
+  font-family: var(--font-sans, system-ui, sans-serif);
+  color: var(--color-text-primary, CanvasText);
+}
+</style>
+</head>
+<body>
+<div id="popui-root"></div>
+<script>/*POPUI_BUNDLE*/</script>
+</body>
+</html>

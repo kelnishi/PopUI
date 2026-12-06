@@ -1,53 +1,102 @@
-# PopUI - Collaborative UX for Claude Desktop
+# PopUI
 
-![Platform](https://img.shields.io/badge/platform-macOS-lightgrey?logo=apple)
-![Claude Desktop](https://img.shields.io/badge/Claude-Desktop-blueviolet)
+![MCP Apps](https://img.shields.io/badge/MCP-Apps-blueviolet)
 [![GitHub release](https://img.shields.io/github/v/release/kelnishi/PopUI?label=release)](https://github.com/kelnishi/PopUI/releases/latest)
 
-<img width="400" alt="Screenshot 2025-04-09 at 8 09 01 PM" src="https://github.com/user-attachments/assets/73a5ee83-db9d-40b4-9f3b-b64a5ac901fc" />
+A chat is a poor place to tune a value, pick among options or move a piece on a board: the user describes
+in words what a control would let them do directly. PopUI lets the model put that control in the chat, and
+keeps one **state** behind it that the user edits by hand and the model edits through tools.
 
-## Overview
-PopUI is a companion desktop app for macOS that gives [Claude Desktop](https://claude.ai/download) new tools.
+PopUI is an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) server. The interface renders inline,
+in any host that supports MCP Apps (Claude, ChatGPT, VS Code, Goose), and nothing is installed beside the host.
 
-Leveraging Claude's ability to create user interfaces, PopUI creates a bi-directional bridge to a visual context.
-- Claude creates and automatically displays a user interface (similar to artifacts)
-- Claude can read changes done in the UI and use the UI as a visual context
-- Claude can also push changes to the UI, visually updating it for the user
-- The UI can send events and text back to chat, obviating the need for  keyboard input in the loop
+## What it adds to a host
 
-## Collaborative UX
-### How is this different from Artifacts?
-PopUI closes the interaction loop. While Claude Artifacts can generate interactive UI elements, any events or changes that happen in them are trapped outside of the chat conversation. With PopUI, Claude has tools to interrogate and manipulate the external state, allowing Claude to build further conversation on top of that shared context.
+A host's own MCP Apps render interfaces that a server's author built in advance. PopUI's interface is made
+during the conversation, for the question at hand:
 
-### Realtime visual context
-PopUI also gives the Claude and the user the ability to receive and manipulate visual context. 
+- **The model makes the interface.** A control panel is a short spec; anything else is a React component.
+- **State is shared.** The user's edits reach the model, and the model's edits appear in the view the user
+  is looking at, without a new frame.
+- **The interface can speak.** A Confirm button posts a chat message as the user.
+- **Interfaces persist.** Each is saved by name with its last state, and shows again in a later session.
 
-Some examples:
-- Instantly build control panels for tweaking and refining values in the chat
-- Talk to Claude about colors with a color picker with swatches.
-- Talk to Claude about a physical layout
-- Play turn-based games with Claude on a shared gameboard
-- Give Claude a sense of time with a real-time wall clock
-- Give Claude a literal face to express its emotions during the chat
+## Tools
 
-## Installation
-Just download the [latest release](https://github.com/kelnishi/PopUI/releases/latest/) and launch the app.
+| Tool | Does |
+|---|---|
+| `popui_show` | Shows an interface inline, from a `panel` spec or the name of a saved one. |
+| `popui_save` | Compiles and saves a TSX component under a name. Displays nothing. |
+| `popui_get` | Reads the state, including the user's edits; without a name, lists saved interfaces. |
+| `popui_set` | Merges a `patch` into the state, or replaces it. An open view updates in place. |
 
-### Automatic SSE Proxy to Claude Desktop
-PopUI provides all its dependencies to function, even the MCP gateway for Claude!
-The first time you launch PopUI, you'll be asked to install into Claude Desktop. After this, PopUI will be launched by Claude Desktop and automatically connected as an MCP server.
+A panel needs no code:
 
-You can access all the created user interfaces from the settings window or from the menubar icon.
-<img width="724" alt="Screenshot PopUI 0 1 0" src="https://github.com/user-attachments/assets/4ab95806-4a42-4768-9354-a95399045efb" />
+```json
+{ "name": "tone",
+  "panel": { "title": "Tone",
+    "fields": [ { "key": "hue", "type": "slider", "max": 360, "value": 210 },
+                { "key": "mode", "type": "select", "options": ["warm", "cool"] },
+                { "key": "locked", "type": "toggle" } ],
+    "actions": [ { "label": "Apply", "message": "Apply this tone." } ] } }
+```
 
-## Sponsorship & Collaboration
+Field types are `slider`, `number`, `toggle`, `select`, `text` and `color`. `examples/` holds two written
+components.
 
-PopUI was my [MCP](https://modelcontextprotocol.io/introduction) hackathon entry.
+## What it costs the session
 
-If you like it, please consider supporting me through sponsorship or work opportunities.
+An interface is only worth showing if it is cheaper than the typing it replaces, so the design counts tokens:
 
-_My Apple Developer membership cost $100/year 💸 Oh for codesign..._ 
+- **Four tool definitions, about 650 tokens,** are all a session carries until it uses PopUI. How to use it
+  lives in two skills that load on demand: `popui` for the session, `popui-component` for whoever writes a
+  component.
+- **A panel spec is about a hundred tokens.** A component is one to three thousand, so the `popui` skill
+  sends that work to a subagent (`popui-builder`), and its source never enters the session.
+- **State travels as little as possible.** `popui_get` answers `unchanged` to a `since` revision,
+  `popui_set` takes a `patch`, and the view tells the model about a large state by its changed keys.
+- **A component's errors go to the model.** A syntax error is the result of `popui_save`; a render failure
+  appears in `popui_get`.
 
-[Sponsor me](https://github.com/sponsors/kelnishi) or [connect with me on LinkedIn](https://www.linkedin.com/in/kelnishi) if you're interested in collaborating!
+## Install
 
-[⭐Stars⭐](https://github.com/kelnishi/PopUI/stargazers) are always appreciated!
+Build first: `npm install && npm run build`.
+
+| Host | How |
+|---|---|
+| Claude Desktop | `npm run pack:mcpb`, then open `build/popui.mcpb`. |
+| Claude Code | Add this folder as a plugin. It brings the server, both skills and the `popui-builder` agent. |
+| Any MCP host | Run `node /path/to/popui/dist/server.js` as a stdio server. |
+
+The server offers its skills over MCP Skills (`skill://popui/SKILL.md`), so a host that supports that
+extension needs no separate skill install. Interfaces are stored in `~/.popui`, or in `POPUI_HOME`.
+
+A host that does not render MCP Apps, such as a terminal, can save and edit interfaces but cannot show
+them; `popui_show` says so.
+
+## How it works
+
+A stdio server holds each interface's compiled component and state. `popui_show` is bound to one MCP App
+resource, `ui://popui/view.html`: a frame containing React, Tailwind and lucide icons, which receives the
+component named by the call and runs it.
+
+- **Components compile on the server.** The frame's content security policy forbids `eval`, so the server
+  turns TSX into plain JavaScript and the frame runs it as an inline script, which the policy allows.
+- **The view polls for the model's edits.** MCP Apps lets a view call its server and not the reverse, so the
+  view holds one `popui_sync` call open and the server answers it when the state changes.
+- **The frame has no network.** A component imports only `react`, `lucide-react` and `popui`.
+
+## Develop
+
+```sh
+npm run check      # type-check, build, test
+npm run dev:host   # a local page that plays the host: calls tools, frames the view
+```
+
+`scripts/dev-host.mjs` frames the view under the sandbox attributes and the content security policy the
+MCP Apps specification prescribes, which is the quickest way to see a change to `src/view/`.
+
+## Sponsorship
+
+[Sponsor me](https://github.com/sponsors/kelnishi) or
+[connect on LinkedIn](https://www.linkedin.com/in/kelnishi) if you would like to collaborate.

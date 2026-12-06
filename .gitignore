@@ -57,3 +57,5 @@ coverage/
 .parcel-cache/
 .cache/
 .webpack
+# Untracked checkout of the proxy 0.1.x bundled
+/mcp-remote/
