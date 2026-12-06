@@ -30,6 +30,9 @@ session working on the code needs beyond it.
 
 ## Conventions
 
+- **Pushing is granted in this repository** (Kelvin, 2026-12-06). Push branches as the App:
+  `git-app push -u origin <branch>`.
+
 - Server sources import with `.ts` extensions and run under Node's type stripping in tests; esbuild bundles
   them for `dist/`. The view is bundled into a single HTML file.
 - `manifest.json`, `.claude-plugin/plugin.json` and `package.json` each carry the version.
