@@ -57,6 +57,8 @@ export class Store {
   private views = new Map<string, Map<string, number>>();
   private messages = new Map<string, string[]>();
   private messageWaiters = new Map<string, Set<Waiter>>();
+  private renders = new Map<string, { build: string; error: string | null }>();
+  private renderWaiters = new Map<string, Set<Waiter>>();
 
   constructor(home: string = defaultHome()) {
     this.dir = path.join(home, "interfaces");
@@ -109,7 +111,7 @@ export class Store {
    * Stores a compiled component. A changed source discards the saved state,
    * because the new component may not accept the old state's shape.
    */
-  put(name: string, source: string, code: string): Entry {
+  put(name: string, source: string, code: string, options: { keepState?: boolean } = {}): Entry {
     const previous = this.get(name);
     const build = buildId(source);
     if (previous && previous.build === build) return previous;
@@ -119,7 +121,7 @@ export class Store {
       source,
       code,
       build,
-      state: undefined,
+      state: options.keepState ? previous?.state : undefined,
       revision: (previous?.revision ?? 0) + 1,
       writer: MODEL,
       error: null,
@@ -140,6 +142,46 @@ export class Store {
     this.saveState(entry);
     this.wake(name);
     return entry;
+  }
+
+  /** Deletes a saved interface and its state. Reports whether there was one. */
+  remove(name: string): boolean {
+    if (!this.get(name)) return false;
+    this.entries.delete(name);
+    fs.rmSync(this.sourcePath(name), { force: true });
+    fs.rmSync(this.statePath(name), { force: true });
+    this.wake(name);
+    return true;
+  }
+
+  /** Records that a view rendered a build, with the error if it failed. */
+  recordRender(name: string, build: string, error: string | null): void {
+    this.renders.set(name, { build, error });
+    for (const waiter of [...(this.renderWaiters.get(name) ?? [])]) waiter();
+  }
+
+  /** Resolves with a view's verdict on `build`, or `undefined` if none arrives in time. */
+  waitRender(name: string, build: string, timeoutMs: number): Promise<{ error: string | null } | undefined> {
+    const verdict = () => {
+      const seen = this.renders.get(name);
+      return seen?.build === build ? { error: seen.error } : undefined;
+    };
+    if (verdict()) return Promise.resolve(verdict());
+    return new Promise((resolve) => {
+      let waiters = this.renderWaiters.get(name);
+      if (!waiters) this.renderWaiters.set(name, (waiters = new Set()));
+      const set = waiters;
+      const check = () => {
+        if (verdict()) done();
+      };
+      const done = () => {
+        clearTimeout(timer);
+        set.delete(check);
+        resolve(verdict());
+      };
+      const timer = setTimeout(done, timeoutMs);
+      set.add(check);
+    });
   }
 
   setError(name: string, error: string | null): void {

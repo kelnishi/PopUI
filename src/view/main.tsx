@@ -26,7 +26,8 @@ interface Payload {
   delivered?: boolean;
 }
 
-const PUSH_DELAY_MS = 150;
+// Long enough that dragging a slider sends a few states, not one per pause.
+const PUSH_DELAY_MS = 400;
 /** Above this many characters of JSON, the model is sent the changed keys instead of the state. */
 const CONTEXT_FULL_STATE_MAX = 1200;
 const MAX_SYNC_FAILURES = 5;
@@ -278,6 +279,7 @@ class Boundary extends React.Component<
   }
 
   componentDidMount() {
+    reportNaturalWidth();
     if (!this.state.error) {
       // Clears an error an earlier build left on the server.
       pendingError = null;
@@ -318,6 +320,24 @@ function Notice({ text }: { text: string }) {
       {text}
     </div>
   );
+}
+
+/**
+ * Tells a window host how wide the interface wants to be, so the window can
+ * fit it. The frame is as wide as the window, so the width is measured with
+ * the root shrunk to its content. A chat host ignores the argument.
+ */
+function reportNaturalWidth(): void {
+  setTimeout(() => {
+    const el = document.getElementById("popui-root");
+    if (!el) return;
+    const previous = el.style.width;
+    el.style.width = "max-content";
+    const naturalWidth = Math.ceil(el.getBoundingClientRect().width);
+    el.style.width = previous;
+    if (naturalWidth > 0) void sync({ naturalWidth }).catch(() => {});
+    // Tailwind writes its styles a moment after the first render.
+  }, 250);
 }
 
 /** Name and message only: a stack from an inline script in a sandbox names nothing useful. */

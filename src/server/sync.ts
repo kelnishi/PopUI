@@ -44,7 +44,10 @@ export async function sync(
   if (!entry) return undefined;
   store.touch(name, args.instance);
 
-  if (args.error !== undefined) store.setError(name, args.error);
+  if (args.error !== undefined) {
+    store.setError(name, args.error);
+    if (args.build) store.recordRender(name, args.build, args.error);
+  }
   if (args.message !== undefined) {
     return { ...payload(entry, false), delivered: store.deliver(name, args.message) };
   }

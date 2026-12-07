@@ -49,12 +49,19 @@ Only where the host has no subagents, read `popui-component` and call `popui_sav
 - `popui_get` takes `since`, the last revision you saw, and answers `unchanged` when nothing moved.
 - `popui_set` takes `patch` to merge top-level keys. Send `state` only to replace everything.
 - `popui_show` with `close: true` closes an interface's window. An inline panel cannot be closed.
-- Use `popui_set` while the interface is on screen. A second `popui_show` adds another copy to the chat.
+- Use `popui_set` while the interface is on screen. A second `popui_show` adds another copy to a chat; a
+  window is reused.
+- To change a panel's fields or buttons, call `popui_show` with the new `panel`. Fields that remain keep
+  their values.
+- `popui_set` with `delete: true` deletes a saved interface.
 - A message arriving from the interface carries the user's intent; the state travels separately.
 
 ## When something is wrong
 
 - `popui_save` returns syntax errors and forbidden imports. Pass them to the builder.
+- `popui_save` renders a component once out of sight where it can, and says `It renders` or returns the
+  error. After `Not rendered yet`, check once after showing: `popui_get` with `since` set to the revision
+  `popui_show` gave answers `unchanged` when the render was clean.
 - A component that compiles can fail when it renders. `popui_get` reports that as `renderError`; have the
   builder save a fix under the same name, and open views take the new build.
 ## Hearing a button

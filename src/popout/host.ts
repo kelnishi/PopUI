@@ -29,7 +29,20 @@ const bridge = new AppBridge(
   { hostContext: { theme: theme(), displayMode: "inline", platform: "desktop" } },
 );
 
+const checking = new URLSearchParams(location.search).has("check");
+let fitted = false;
+
+/** Fits the window to the interface's own width, once, between sensible bounds. */
+function fitWidth(natural: unknown): void {
+  if (fitted || checking || typeof natural !== "number") return;
+  fitted = true;
+  const frame = window.outerWidth - window.innerWidth;
+  const width = Math.min(Math.max(natural + 40, 360), 960, screen.availWidth);
+  window.resizeTo(width + frame, window.outerHeight);
+}
+
 bridge.oncalltool = async (params) => {
+  fitWidth(params.arguments?.naturalWidth);
   try {
     const reply = await post("sync", params.arguments);
     status.textContent = "";
@@ -53,6 +66,7 @@ bridge.onmessage = async (params) => {
 bridge.onsizechange = ({ height }) => {
   if (!height) return;
   iframe.style.height = `${height}px`;
+  if (checking) return;
   // In a window of its own (a browser's --app mode) the window fits the
   // interface. A tab ignores the call.
   const frame = window.outerHeight - window.innerHeight;
@@ -69,12 +83,32 @@ dark.addEventListener("change", () => void bridge.sendHostContextChange({ theme:
 
 void bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!));
 
-// The stream tells the server this window exists, and carries its request to close.
-const events = new EventSource(`${base}/events/${encodeURIComponent(name)}`);
-events.addEventListener("close", () => {
-  events.close();
-  window.close();
-  // A tab the user opened by hand cannot close itself.
-  iframe.remove();
-  status.textContent = "Closed by the session. This tab can be closed.";
-});
+// The stream tells the server this window exists, and carries its request to
+// close. When the server goes away the stream breaks: a session that reloads
+// comes back on the same address, and the page starts again with it; a session
+// that has ended leaves nothing to wait for, so the window closes.
+if (!checking) {
+  const GIVE_UP_MS = 120_000;
+  const shut = (text: string) => {
+    window.close();
+    // A tab the user opened by hand cannot close itself.
+    iframe.remove();
+    status.textContent = text;
+  };
+  let lost: ReturnType<typeof setTimeout> | undefined;
+  const events = new EventSource(`${base}/events/${encodeURIComponent(name)}`);
+  events.onopen = () => {
+    if (lost) location.reload();
+  };
+  events.onerror = () => {
+    status.textContent = "Waiting for the session…";
+    lost ??= setTimeout(() => {
+      events.close();
+      shut("The session has ended. This tab can be closed.");
+    }, GIVE_UP_MS);
+  };
+  events.addEventListener("close", () => {
+    events.close();
+    shut("Closed by the session. This tab can be closed.");
+  });
+}

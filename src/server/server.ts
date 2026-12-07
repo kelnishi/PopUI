@@ -77,8 +77,14 @@ export function createServer(options: ServerOptions): McpServer {
       if (!name) return failure("name must contain a letter or digit.");
       const compiled = compile(tsx);
       if (!compiled.ok) return failure(compiled.error);
-      store.put(name, tsx, compiled.code);
-      return ok(`Saved "${name}".`);
+      const entry = store.put(name, tsx, compiled.code);
+      // A component that compiles can still fail when it runs, so it is
+      // rendered once out of sight where a browser allows.
+      const verdict = await options.popout?.check(name, entry.build);
+      if (typeof verdict === "string") {
+        return failure(`Saved "${name}", but it fails to render: ${verdict}`);
+      }
+      return ok(`Saved "${name}".${verdict === null ? " It renders." : " Not rendered yet."}`);
     },
   );
 
@@ -114,7 +120,8 @@ export function createServer(options: ServerOptions): McpServer {
         const source = panelSource(panel);
         const compiled = compile(source);
         if (!compiled.ok) return failure(compiled.error);
-        store.put(name, source, compiled.code);
+        // A changed spec keeps the values of the fields it still has.
+        store.put(name, source, compiled.code, { keepState: true });
       }
       let entry = store.get(name);
       if (!entry) return failure(notFound(name, store));
@@ -123,7 +130,7 @@ export function createServer(options: ServerOptions): McpServer {
       }
 
       // The model is told a state only when it did not just supply it.
-      let text = `Showing "${name}".`;
+      let text = `Showing "${name}" (revision ${entry.revision}).`;
       if (state === undefined && entry.state !== undefined) {
         text += ` State: ${JSON.stringify(entry.state)}`;
       }
@@ -195,12 +202,18 @@ export function createServer(options: ServerOptions): McpServer {
         name: z.string(),
         patch: z.record(z.string(), z.unknown()).optional(),
         state: z.unknown().optional(),
+        delete: z.boolean().optional().describe("Delete the saved interface."),
       }),
     },
-    async ({ name: rawName, patch, state }): Promise<CallToolResult> => {
+    async ({ name: rawName, patch, state, delete: remove }): Promise<CallToolResult> => {
       const name = slug(rawName);
       const current = store.get(name);
       if (!current) return failure(notFound(name, store));
+      if (remove) {
+        options.popout?.closeWindow(name);
+        store.remove(name);
+        return ok(`Deleted "${name}".`);
+      }
 
       let next: unknown;
       if (state !== undefined) next = coerceState(state);

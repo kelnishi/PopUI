@@ -29,7 +29,9 @@ session working on the code needs beyond it.
 - **The view cannot use `eval` or `new Function`.** `scripts/build.mjs` warns when the view bundle contains
   either. Components run by inline script injection (`evaluate` in `src/view/main.tsx`).
 - **`hooks/register.ts` runs inside Claude Code, not in Node.** It has no DOM and no Node API; it reaches
-  the server only through `$.http.fetch`. `claude plugin validate .` checks it. It has not been run in a session.
+  the server only through `$.http.fetch`. `claude plugin validate .` checks it.
+- **A component never runs in the server process.** The render check in `popui_save` uses a headless browser
+  (`Popout.check`), because the server runs with the user's privileges and a component is model-written code.
 - **A server instance holds no state.** `serveStdio` may call the `createServer` factory once per request
   (Claude Desktop does), so anything that must outlive a request lives in `Store` or `Popout`.
 - **A server cannot call a view.** Anything the model does to an open view goes through `Store.wait`.

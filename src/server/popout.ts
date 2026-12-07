@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
+import * as os from "node:os";
+import * as path from "node:path";
 import type { AddressInfo } from "node:net";
 import { Store, slug } from "./store.ts";
 import { sync, type SyncArgs } from "./sync.ts";
@@ -13,6 +15,7 @@ const VIEW_CSP =
   "img-src 'self' data:; media-src 'self' data:; connect-src 'none'";
 
 const WAIT_HOLD_MS = 25_000;
+const CHECK_TIMEOUT_MS = 10_000;
 
 export interface PopoutOptions {
   store: Store;
@@ -33,7 +36,7 @@ export interface PopoutOptions {
  * drive an interface without having been given the address.
  */
 export class Popout {
-  private readonly token = randomBytes(16).toString("hex");
+  private token = randomBytes(16).toString("hex");
   private server: http.Server | undefined;
   private port = 0;
   /** The open windows of each interface, as the event streams their pages hold. */
@@ -72,7 +75,34 @@ export class Popout {
     return `http://127.0.0.1:${this.port}/${this.token}/i/${encodeURIComponent(name)}`;
   }
 
+  /**
+   * Renders an interface once in a headless browser and reports the view's
+   * verdict: `null` for a clean render, the error text for a failed one, and
+   * `undefined` when no browser could be run. The component runs in the same
+   * sandboxed frame a user's window gives it, never in this process.
+   */
+  async check(name: string, build: string): Promise<string | null | undefined> {
+    const browser = appBrowser();
+    if (!browser) return undefined;
+    const url = `${await this.url(name)}?check=1`;
+    // A profile of its own, so the check never opens a tab in the user's browser.
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), "popui-check-"));
+    const child = spawn(
+      browser,
+      ["--headless=new", "--no-first-run", "--disable-gpu", `--user-data-dir=${profile}`, url],
+      { stdio: "ignore" },
+    );
+    child.on("error", () => {});
+    try {
+      return (await this.options.store.waitRender(name, build, CHECK_TIMEOUT_MS))?.error;
+    } finally {
+      child.kill();
+      child.once("exit", () => fs.rm(profile, { recursive: true, force: true }, () => {}));
+    }
+  }
+
   close(): void {
+    this.server?.closeAllConnections();
     this.server?.close();
     this.server = undefined;
   }
@@ -84,15 +114,51 @@ export class Popout {
           res.writeHead(500, { "content-type": "text/plain" }).end(String(error?.message ?? error));
         });
       });
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", () => {
+      // The address is kept across restarts, so a window left open by a
+      // session that reloaded finds its server again. A port another session
+      // holds is left to it, and this one takes a fresh address.
+      const saved = this.readAddress();
+      const ready = () => {
         this.port = (server.address() as AddressInfo).port;
         this.server = server;
+        this.writeAddress();
         // The window must not keep the server process alive after the host closes it.
         server.unref();
         resolve();
+      };
+      server.once("error", (error: NodeJS.ErrnoException) => {
+        if (!saved || error.code !== "EADDRINUSE") return reject(error);
+        this.token = randomBytes(16).toString("hex");
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", ready);
       });
+      if (saved) this.token = saved.token;
+      server.listen(saved?.port ?? 0, "127.0.0.1", ready);
     });
+  }
+
+  private get addressFile(): string {
+    return path.join(path.dirname(this.options.store.dir), "window.json");
+  }
+
+  private readAddress(): { port: number; token: string } | undefined {
+    try {
+      const saved = JSON.parse(fs.readFileSync(this.addressFile, "utf8"));
+      if (Number.isInteger(saved.port) && /^[0-9a-f]{32}$/.test(saved.token)) return saved;
+    } catch {
+      // No saved address: any free port will do.
+    }
+    return undefined;
+  }
+
+  private writeAddress(): void {
+    try {
+      fs.writeFileSync(this.addressFile, JSON.stringify({ port: this.port, token: this.token }), {
+        mode: 0o600,
+      });
+    } catch {
+      // Without it a restart takes a new address, and open windows close themselves.
+    }
   }
 
   private async handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -182,12 +248,16 @@ const APP_BROWSERS: Record<string, string[]> = {
  * a browser that can show it without tabs or an address bar is preferred; the
  * page then fits the window to the interface. Any other machine gets a tab.
  */
+/** The first installed browser that has an `--app` and a headless mode. */
+function appBrowser(): string | undefined {
+  if (process.env.POPUI_BROWSER === "none") return undefined;
+  return (APP_BROWSERS[process.platform] ?? []).find((file) => fs.existsSync(file));
+}
+
 function openInBrowser(url: string): void {
   // POPUI_BROWSER=none leaves opening to the user, for a machine with no desktop.
   if (process.env.POPUI_BROWSER === "none") return;
-  const app =
-    process.env.POPUI_BROWSER !== "default" &&
-    (APP_BROWSERS[process.platform] ?? []).find((file) => fs.existsSync(file));
+  const app = process.env.POPUI_BROWSER !== "default" && appBrowser();
   const [command, args] = app
     ? [app, [`--app=${url}`, "--window-size=440,520"]]
     : process.platform === "darwin"

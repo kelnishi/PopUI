@@ -27,9 +27,9 @@ during the conversation, for the question at hand:
 | Tool | Does |
 |---|---|
 | `popui_show` | Shows an interface inline, from a `panel` spec or the name of a saved one. |
-| `popui_save` | Compiles and saves a TSX component under a name. Displays nothing. |
+| `popui_save` | Compiles and saves a TSX component under a name, and renders it once out of sight to report a failure. Displays nothing. |
 | `popui_get` | Reads the state, including the user's edits; without a name, lists saved interfaces. |
-| `popui_set` | Merges a `patch` into the state, or replaces it. An open view updates in place. |
+| `popui_set` | Merges a `patch` into the state, or replaces it; an open view updates in place. `delete` removes the interface. |
 | `popui_wait` | Holds until the user presses a button, then returns its message and the state. |
 
 A panel needs no code:
@@ -57,8 +57,9 @@ An interface is only worth showing if it is cheaper than the typing it replaces,
   sends that work to a subagent (`popui-builder`), and its source never enters the session.
 - **State travels as little as possible.** `popui_get` answers `unchanged` to a `since` revision,
   `popui_set` takes a `patch`, and the view tells the model about a large state by its changed keys.
-- **A component's errors go to the model.** A syntax error is the result of `popui_save`; a render failure
-  appears in `popui_get`.
+- **A component's errors go to the model.** A syntax error is the result of `popui_save`. So is a render
+  failure where Chrome, Edge, Brave or Chromium is installed: the server renders the component once in a
+  headless browser, in the same sandboxed frame a user's view gets. Elsewhere it appears in `popui_get`.
 
 ## Install
 
@@ -82,6 +83,8 @@ press starts the session's next turn. Nothing is typed into the chat, and no too
   under the same content security policy. Chrome, Edge, Brave or Chromium shows it without tabs or an address
   bar, sized to the interface; any other machine gets a browser tab. `POPUI_BROWSER=default` forces the tab
   and `POPUI_BROWSER=none` opens nothing (the address is in the tool result).
+- **A reload keeps the window.** The server takes the same address when it restarts (`~/.popui/window.json`),
+  and the page starts again with it. A window whose session has ended closes itself after two minutes.
 - **The press** is carried by a module of the plugin (`hooks/register.ts`). It listens to the server on the
   window's address and submits the button's message, with the state, as a prompt.
 

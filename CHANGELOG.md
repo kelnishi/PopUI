@@ -28,4 +28,6 @@ PopUI is an MCP Apps server. The Electron companion app is removed.
   from a loopback address. `popui wait <address>` is a background command that exits when a button is pressed.
 - **Claude Code:** a plugin module turns a button press in a window into the session's next turn. The window
   opens without browser chrome where Chrome, Edge, Brave or Chromium is installed.
+- **Render check:** `popui_save` renders a component once in a headless browser and returns a render failure.
+- **Deleting:** `popui_set` with `delete: true` removes a saved interface.
 - **Fixed:** an interface name could contain path separators and write outside the interfaces folder.

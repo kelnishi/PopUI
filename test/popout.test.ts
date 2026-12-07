@@ -84,3 +84,11 @@ test("an open window is reused, and closes when asked", async () => {
   assert.match(new TextDecoder().decode(value), /event: close/);
   await reader.cancel();
 });
+
+test("a restarted server takes the same address, so an open window finds it again", async () => {
+  const first = await popout.url("panel");
+  popout.close();
+  const second = new Popout({ store, viewHtml: "", hostHtml: "", open: () => {} });
+  after(() => second.close());
+  assert.equal(await second.url("panel"), first);
+});

@@ -81,7 +81,7 @@ test("save, show, then state moves both ways", async () => {
   assert.match(text(await call("popui_save", { name: "counter", tsx: COUNTER })), /Saved "counter"/);
 
   const shown = await call("popui_show", { name: "counter" });
-  assert.equal(text(shown), 'Showing "counter".');
+  assert.equal(text(shown), 'Showing "counter" (revision 1).');
   assert.doesNotMatch(text(shown), /createElement/, "compiled code stays out of the model's text");
   const payload = shown._meta.popui;
   assert.match(payload.code, /createElement/);
@@ -161,7 +161,7 @@ test("a panel spec is shown without a component being written", async () => {
       actions: [{ label: "Apply", message: "Apply the tone." }],
     },
   });
-  assert.equal(text(shown), 'Showing "tone".');
+  assert.equal(text(shown), 'Showing "tone" (revision 1).');
   assert.match(shown._meta.popui.code, /Panel/);
   assert.deepEqual(JSON.parse(text(await call("popui_get"))), ["counter", "tone"]);
 });
@@ -204,4 +204,18 @@ test("a button pressed in an inline view ends popui_wait; with nobody waiting it
   const pressed = await call("popui_sync", { name: "tone", instance: "v9", message: "Apply the tone." });
   assert.equal((pressed.structuredContent as { delivered: boolean }).delivered, true);
   assert.deepEqual(JSON.parse(text(await waiting)).messages, ["Apply the tone."]);
+});
+
+test("a changed panel spec keeps the values of its fields, and delete removes the interface", async () => {
+  const fields = [{ key: "a", type: "number", value: 1 }];
+  await call("popui_show", { name: "keeper", panel: { fields } });
+  await call("popui_set", { name: "keeper", state: { a: 7 } });
+  const reshown = await call("popui_show", {
+    name: "keeper",
+    panel: { fields: [...fields, { key: "b", type: "toggle" }] },
+  });
+  assert.match(text(reshown), /State: \{"a":7\}/);
+
+  assert.equal(text(await call("popui_set", { name: "keeper", delete: true })), 'Deleted "keeper".');
+  assert.equal((await call("popui_get", { name: "keeper" })).isError, true);
 });
