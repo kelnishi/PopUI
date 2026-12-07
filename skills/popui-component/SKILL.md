@@ -65,7 +65,7 @@ edit. The model reads it with `popui_get` and replaces it with `popui_set`, so:
 
 ## Messages
 
-`sendMessage(text)` posts a chat message as the user. Call it from a commit action (Confirm, Submit, End
+`sendMessage(text)` sends a message to the model; it does not appear in the chat. Call it from a commit action (Confirm, Submit, End
 turn), never on every change. The state reaches the model separately, so the text says what happened and
 does not serialize the state.
 

@@ -1,7 +1,7 @@
 {
   "name": "popui",
   "version": "0.2.0",
-  "description": "Interfaces the model writes at call time, shown inline, with state the user and the model share.",
+  "description": "Interfaces Claude writes mid-session, with state you both edit. Built for Claude Code; also renders inline in MCP Apps hosts.",
   "author": {
     "name": "Kelvin Nishikawa"
   },

@@ -12,7 +12,7 @@ export interface SyncArgs {
   state?: unknown;
   error?: string | null;
   wait?: boolean;
-  /** A button's message, offered to a session waiting in popui_wait. */
+  /** A button's message, queued for the session to collect. */
   message?: string;
 }
 
@@ -49,7 +49,8 @@ export async function sync(
     if (args.build) store.recordRender(name, args.build, args.error);
   }
   if (args.message !== undefined) {
-    return { ...payload(entry, false), delivered: store.deliver(name, args.message) };
+    store.postMessage(name, args.message);
+    return payload(entry, false);
   }
   // A push from a view holding an older component describes a state the
   // current component may not accept, so it is dropped.

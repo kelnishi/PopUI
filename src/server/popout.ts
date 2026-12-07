@@ -205,10 +205,6 @@ export class Popout {
       const messages = await store.takeMessages(name, WAIT_HOLD_MS);
       const entry = store.get(name);
       json(res, { messages, revision: entry?.revision, state: entry?.state });
-    } else if (req.method === "POST" && route === "message") {
-      const body = (await readJson(req)) as { name?: string; text?: string };
-      store.postMessage(slug(String(body.name ?? "")), String(body.text ?? ""));
-      json(res, {});
     } else {
       res.writeHead(404).end();
     }

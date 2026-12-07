@@ -25,7 +25,7 @@ iframe.src = `${base}/view`;
 const bridge = new AppBridge(
   null,
   { name: "popui-window", version: "0" },
-  { serverTools: {}, logging: {}, message: { text: {} } },
+  { serverTools: {}, logging: {} },
   { hostContext: { theme: theme(), displayMode: "inline", platform: "desktop" } },
 );
 
@@ -51,16 +51,6 @@ bridge.oncalltool = async (params) => {
     status.textContent = "Disconnected from PopUI. The session that opened this window has ended.";
     return { content: [{ type: "text", text: String(error) }], isError: true };
   }
-};
-
-// A window has no chat to post into, so a message waits on the server for the
-// session to collect with popui_wait or popui_get.
-bridge.onmessage = async (params) => {
-  const text = params.content.map((block) => (block.type === "text" ? block.text : "")).join("\n");
-  await post("message", { name, text });
-  status.textContent = "Sent to the session.";
-  setTimeout(() => (status.textContent = ""), 2500);
-  return {};
 };
 
 bridge.onsizechange = ({ height }) => {

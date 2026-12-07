@@ -48,7 +48,7 @@ test("the view's sync and a button's message reach the store", async () => {
   assert.deepEqual(store.get("panel")?.state, { n: 1 });
 
   const waiting = store.takeMessages("panel", 5_000);
-  await post(`${base}/message`, { name: "panel", text: "Apply." });
+  await post(`${base}/sync`, { name: "panel", instance: "w1", build: reply.build, message: "Apply." });
   assert.deepEqual(await waiting, ["Apply."]);
   assert.deepEqual(await store.takeMessages("panel"), [], "a message is delivered once");
 });

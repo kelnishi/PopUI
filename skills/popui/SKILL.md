@@ -21,8 +21,8 @@ Sliders, numbers, toggles, selects, text and colour fields need no component. Pa
     "actions": [ { "label": "Apply", "message": "Apply this tone." } ] } }
 ```
 
-The state is `{ "hue": 210, "mode": "warm", "locked": false }`. Each action is a button that posts its
-`message` to the chat as the user.
+The state is `{ "hue": 210, "mode": "warm", "locked": false }`. Each action is a button that sends its
+`message` to you (see Hearing a button).
 
 ## 2. A saved interface — by name
 
@@ -71,7 +71,8 @@ How a button's message reaches you depends on the host. `popui_show` says which 
 - **Claude Code:** the press arrives as a message that starts your next turn. End your turn; do not wait.
 - **A shell but no such message:** run the `wait` command `popui_show` names as a background command.
 - **A chat host:** call `popui_wait` after showing an interface that has buttons, and tell the user you are
-  waiting. If it returns `no button pressed`, stop waiting and say so.
+  waiting. If it returns `no button pressed`, stop waiting and say so. A press nobody waited for is not
+  lost: the next `popui_get` returns it under `messages`. Nothing is ever posted to the chat.
 
 ## In a host that draws no panel
 

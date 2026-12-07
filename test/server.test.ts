@@ -186,24 +186,23 @@ test("show with window opens a browser address and returns no inline view", asyn
   let out = "";
   child.stdout.on("data", (chunk) => (out += chunk));
   await new Promise((resolve) => setTimeout(resolve, 300));
-  await fetch(url.replace("/i/tone", "/message"), {
+  await fetch(url.replace("/i/tone", "/sync"), {
     method: "POST",
-    body: JSON.stringify({ name: "tone", text: "Apply the tone." }),
+    body: JSON.stringify({ name: "tone", instance: "w2", message: "Apply the tone." }),
   });
   const code = await new Promise((resolve) => child.on("close", resolve));
   assert.equal(code, 0);
   assert.deepEqual(JSON.parse(out).messages, ["Apply the tone."]);
 });
 
-test("a button pressed in an inline view ends popui_wait; with nobody waiting it is left to the chat", async () => {
-  const idle = await call("popui_sync", { name: "tone", instance: "v9", message: "Nobody hears this." });
-  assert.equal((idle.structuredContent as { delivered: boolean }).delivered, false);
-
+test("a button pressed in a view ends popui_wait, and an uncollected press waits for popui_get", async () => {
   const waiting = call("popui_wait", { name: "tone", timeout_s: 5 });
   await new Promise((resolve) => setTimeout(resolve, 200));
-  const pressed = await call("popui_sync", { name: "tone", instance: "v9", message: "Apply the tone." });
-  assert.equal((pressed.structuredContent as { delivered: boolean }).delivered, true);
+  await call("popui_sync", { name: "tone", instance: "v9", message: "Apply the tone." });
   assert.deepEqual(JSON.parse(text(await waiting)).messages, ["Apply the tone."]);
+
+  await call("popui_sync", { name: "tone", instance: "v9", message: "Later." });
+  assert.deepEqual(JSON.parse(text(await call("popui_get", { name: "tone" }))).messages, ["Later."]);
 });
 
 test("a changed panel spec keeps the values of its fields, and delete removes the interface", async () => {

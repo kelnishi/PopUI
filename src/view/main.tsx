@@ -22,8 +22,6 @@ interface Payload {
   hasState: boolean;
   state?: unknown;
   code?: string;
-  /** In reply to a message: whether a waiting session took it. */
-  delivered?: boolean;
 }
 
 // Long enough that dragging a slider sends a few states, not one per pause.
@@ -76,18 +74,12 @@ function useSharedState<T>(initial: T | (() => T)): [T, (next: T | ((prev: T) =>
 }
 
 /**
- * Sends a button's message, after the state it refers to has been delivered.
- * A session waiting in popui_wait receives it directly. Otherwise it goes to
- * the chat as the user, where some hosts hold it for the user to send.
+ * Sends a button's message to the server, after the state it refers to. The
+ * model receives it as the result of a wait, never as text in the chat.
  */
 async function sendMessage(text: string): Promise<void> {
   await flush();
-  try {
-    if ((await sync({ message: String(text) }))?.delivered) return;
-  } catch (err) {
-    console.warn("[popui] message not delivered to the server", err);
-  }
-  await app.sendMessage({ role: "user", content: [{ type: "text", text: String(text) }] });
+  await sync({ message: String(text) });
 }
 
 const modules: Record<string, unknown> = {

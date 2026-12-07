@@ -8,8 +8,9 @@ PopUI is an MCP Apps server. The Electron companion app is removed.
   in place of an Electron window per interface.
 - **Transport:** stdio, built on the MCP TypeScript SDK v2. The SSE server on port 3001 and the bundled
   `mcp-remote` proxy are removed.
-- **Chat return path:** `sendMessage` uses the host's `ui/message`. The JXA script that typed into Claude
-  Desktop is removed, and with it the macOS-only restriction and the Accessibility permission.
+- **No chat injection:** a button's message reaches the model as a plugin prompt (Claude Code) or the result
+  of `popui_wait`. The JXA script that typed into Claude Desktop is removed, and with it the macOS-only
+  restriction and the Accessibility permission. The view does not use the host's `ui/message`.
 - **Tools:** the single `pop-ui` tool with five modes is replaced by `popui_show`, `popui_save`, `popui_get`
   and `popui_set`. `describe` is removed. `list` is `popui_get` with no name.
 - **Panels:** `popui_show` accepts a declarative `panel` spec, so a control panel needs no component.

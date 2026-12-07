@@ -3,12 +3,14 @@
 ![MCP Apps](https://img.shields.io/badge/MCP-Apps-blueviolet)
 [![GitHub release](https://img.shields.io/github/v/release/kelnishi/PopUI?label=release)](https://github.com/kelnishi/PopUI/releases/latest)
 
-A chat is a poor place to tune a value, pick among options or move a piece on a board: the user describes
-in words what a control would let them do directly. PopUI lets the model put that control in the chat, and
-keeps one **state** behind it that the user edits by hand and the model edits through tools.
+A session is a poor place to tune a value, pick among options or move a piece on a board: the user describes
+in words what a control would let them do directly. PopUI lets Claude put that control on screen, and keeps
+one **state** behind it that the user edits by hand and Claude edits through tools.
 
-PopUI is an [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) server. The interface renders inline,
-in any host that supports MCP Apps (Claude, ChatGPT, VS Code, Goose), and nothing is installed beside the host.
+PopUI is built for **Claude Code**, where it is a plugin: the interface opens in a window beside the session,
+and pressing one of its buttons starts the session's next turn. It is also an
+[MCP Apps](https://github.com/modelcontextprotocol/ext-apps) server, so a chat host that supports MCP Apps
+draws the same interface inline.
 
 ## What it adds to a host
 
@@ -18,8 +20,8 @@ during the conversation, for the question at hand:
 - **The model makes the interface.** A control panel is a short spec; anything else is a React component.
 - **State is shared.** The user's edits reach the model, and the model's edits appear in the view the user
   is looking at, without a new frame.
-- **The interface can speak.** A Confirm button's message goes straight to a model that is waiting for it
-  (`popui_wait`). With nobody waiting it goes to the chat as the user, where some hosts ask the user to send it.
+- **The interface can speak.** A button's message reaches Claude as a turn of its own in Claude Code, and
+  as the result of `popui_wait` in a chat host. PopUI never types into the chat for the user.
 - **Interfaces persist.** Each is saved by name with its last state, and shows again in a later session.
 
 ## Tools

@@ -7,9 +7,9 @@ session working on the code needs beyond it.
 ## Where the project is
 
 - **0.2.0 is on `modernize/mcp-apps`, unreleased.** `main` holds 0.1.2, an Electron app with a different architecture; `CHANGELOG.md` lists the differences.
-- **Seen in one real host.** Claude Desktop's chat draws a panel inline and takes the user's edits; it puts
-  a button's message in the chat box for the user to send. Unconfirmed there: `popui_set` updating an open
-  view, which depends on the host allowing the view's repeated `popui_sync` calls. ChatGPT and VS Code are
+- **Seen in one real host.** Claude Code is the primary host, tested through a play session: windows, button
+  presses as turns, `popui_set` in place, reload, close. Claude Desktop's chat draws a panel inline, takes
+  the user's edits and shows `popui_set` in place. ChatGPT and VS Code are
   untested. `scripts/dev-host.mjs` is the stand-in host, checked in Chromium and WebKit.
 - **A host's declared capability is not evidence.** Claude Desktop draws views without declaring
   `io.modelcontextprotocol/ui`, and the desktop app's Code tab draws none. `popui_show` therefore decides
@@ -30,6 +30,9 @@ session working on the code needs beyond it.
   either. Components run by inline script injection (`evaluate` in `src/view/main.tsx`).
 - **`hooks/register.ts` runs inside Claude Code, not in Node.** It has no DOM and no Node API; it reaches
   the server only through `$.http.fetch`. `claude plugin validate .` checks it.
+- **A view never calls `ui/message`.** A button's message goes to the server and reaches the model as a
+  plugin prompt or a tool result. Claude Desktop holds a view's chat message as a draft, and typing for the
+  user is what 0.2.0 exists to stop doing.
 - **A component never runs in the server process.** The render check in `popui_save` uses a headless browser
   (`Popout.check`), because the server runs with the user's privileges and a component is model-written code.
 - **A server instance holds no state.** `serveStdio` may call the `createServer` factory once per request

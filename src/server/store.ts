@@ -25,6 +25,7 @@ export const MODEL = "model";
 
 /** A view counts as open while it has synced within this window (a sync holds for 25 s). */
 const VIEW_TTL_MS = 45_000;
+const MAX_QUEUED_MESSAGES = 20;
 
 export function defaultHome(): string {
   return process.env.POPUI_HOME || path.join(os.homedir(), ".popui");
@@ -238,24 +239,15 @@ export class Store {
   }
 
   /**
-   * Queues a message a pop-out window's interface sent. A window has no chat
-   * to post into, so the session collects these with takeMessages.
+   * Queues a button's message for the session to collect. A press the session
+   * never collects is dropped once newer ones push it out.
    */
   postMessage(name: string, text: string): void {
     let queue = this.messages.get(name);
     if (!queue) this.messages.set(name, (queue = []));
     queue.push(text);
+    if (queue.length > MAX_QUEUED_MESSAGES) queue.shift();
     for (const waiter of [...(this.messageWaiters.get(name) ?? [])]) waiter();
-  }
-
-  /**
-   * Hands a message to a session that is waiting for one, and reports whether
-   * one was. Nothing is queued: an inline view falls back to the host's chat.
-   */
-  deliver(name: string, text: string): boolean {
-    if (!this.messageWaiters.get(name)?.size) return false;
-    this.postMessage(name, text);
-    return true;
   }
 
   /** Removes and returns the queued messages, waiting up to `timeoutMs` for the first. */

@@ -1,7 +1,7 @@
 {
   "name": "popui",
   "version": "0.2.0",
-  "description": "An MCP Apps server that lets a model write a UI at call time and share its state with the user.",
+  "description": "Interfaces Claude writes mid-session, with state you both edit. Built for Claude Code; also renders inline in MCP Apps hosts.",
   "author": {
     "name": "Kelvin Nishikawa",
     "email": "kelnishiplays@gmail.com"
