@@ -1,37 +1,21 @@
 import { McpServer, type CallToolResult } from "@modelcontextprotocol/server";
-import {
-  RESOURCE_MIME_TYPE,
-  getUiCapability,
-  registerAppResource,
-  registerAppTool,
-} from "@modelcontextprotocol/ext-apps/server";
 import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
 import { compile } from "./compile.ts";
 import { panelSchema, panelSource } from "./panel.ts";
 import type { Popout } from "./popout.ts";
 import { MODEL, Store, slug } from "./store.ts";
-import { payload, sync } from "./sync.ts";
-
-export const VIEW_URI = "ui://popui/view.html";
 
 export interface ServerOptions {
   store?: Store;
   /** The skills the server offers to hosts that support MCP Skills. */
   skills?: SkillCatalog;
-  /** Shows interfaces in a browser window where the host cannot render them. */
+  /** Shows interfaces in windows. Without it nothing is displayed, as in tests. */
   popout?: Popout;
   /** The shell command that waits on a window's buttons, e.g. `node /path/server.js wait`. */
   waitCommand?: string;
-  /**
-   * True where a plugin module listens for button presses and starts a turn
-   * (Claude Code). Such a host draws no view, so the window opens at once.
-   */
+  /** True where the plugin's module listens for button presses and starts a turn. */
   bridged?: boolean;
-  /** How long a host that declared no MCP Apps support gets to draw the view before a window opens. */
-  fallbackMs?: number;
-  /** The built view document served at {@link VIEW_URI}. */
-  viewHtml: string;
   version?: string;
 }
 
@@ -40,28 +24,6 @@ export function createServer(options: ServerOptions): McpServer {
   const server = new McpServer({ name: "popui", version: options.version ?? "0.0.0" });
 
   options.skills?.attach(server);
-
-  const hostRendersApps = () =>
-    getUiCapability(server.server.getClientCapabilities())?.mimeTypes?.includes(
-      RESOURCE_MIME_TYPE,
-    ) ?? false;
-
-  registerAppResource(
-    server,
-    "PopUI view",
-    VIEW_URI,
-    { description: "The frame that renders a PopUI interface." },
-    async () => ({
-      contents: [
-        {
-          uri: VIEW_URI,
-          mimeType: RESOURCE_MIME_TYPE,
-          text: options.viewHtml,
-          _meta: { ui: { prefersBorder: true } },
-        },
-      ],
-    }),
-  );
 
   server.registerTool(
     "popui_save",
@@ -88,32 +50,29 @@ export function createServer(options: ServerOptions): McpServer {
     },
   );
 
-  registerAppTool(
-    server,
+  server.registerTool(
     "popui_show",
     {
       title: "Show interface",
       description:
-        "Show an interactive interface inline, sharing its state with the user. Pass `panel` to " +
+        "Show an interactive interface in a window, sharing its state with the user. Pass `panel` to " +
         "build a control panel from a spec, or only `name` to show a saved interface. " +
         "Usage: popui skill.",
       inputSchema: z.object({
         name: z.string(),
         panel: panelSchema.optional(),
         state: z.unknown().optional().describe("Initial state override."),
-        window: z.boolean().optional().describe("Open in a browser window instead of inline."),
         close: z.boolean().optional().describe("Close its window instead of showing."),
       }),
-      _meta: { ui: { resourceUri: VIEW_URI } },
     },
-    async ({ name: rawName, panel, state, window, close }): Promise<CallToolResult> => {
+    async ({ name: rawName, panel, state, close }): Promise<CallToolResult> => {
       const name = slug(rawName);
       if (!name) return failure("name must contain a letter or digit.");
       if (close) {
         return ok(
           options.popout?.closeWindow(name)
             ? `Closed "${name}".`
-            : `"${name}" has no window open; an inline panel stays in the chat.`,
+            : `"${name}" has no window open.`,
         );
       }
       if (panel) {
@@ -134,33 +93,16 @@ export function createServer(options: ServerOptions): McpServer {
       if (state === undefined && entry.state !== undefined) {
         text += ` State: ${JSON.stringify(entry.state)}`;
       }
-      const popout = options.popout;
-      const waitHint = (url: string) =>
+      if (!options.popout) return ok(text);
+      const url = await options.popout.show(name);
+      // The module finds the window's address in this text.
+      return ok(
         options.bridged
-          ? ` (${url}) A button press arrives as a message; do not wait for it.`
+          ? `${text} (${url}) A button press arrives as a message; do not wait for it.`
           : options.waitCommand
-            ? ` Its buttons do not reach the chat: run \`${options.waitCommand} ${url}\` in the background; it exits with the button's message.`
-            : " Its buttons do not reach the chat; popui_get returns their messages.";
-      if ((window || options.bridged) && popout) {
-        const url = await popout.show(name);
-        // No `_meta`: a host that does render the view would otherwise draw it twice.
-        return ok(`${text} Opened in a window.${waitHint(url)}`);
-      }
-      // Hosts exist that draw the view without declaring the capability, so an
-      // undeclared host is given the view and a moment to connect it. A window
-      // opens only if no view has called back by then.
-      if (popout && !hostRendersApps() && !store.hostViewSeen) {
-        const url = await popout.url(name);
-        setTimeout(() => {
-          if (!store.hostViewSeen) void popout.show(name);
-        }, options.fallbackMs ?? 4000).unref();
-        text += ` If the host draws no panel, it opens in a browser window.${waitHint(url)}`;
-      }
-      return {
-        content: [{ type: "text", text }],
-        // `_meta` reaches the view and stays out of the model's context.
-        _meta: { popui: payload(entry, true) },
-      };
+            ? `${text} A button press does not reach you by itself: run \`${options.waitCommand} ${url}\` in the background; it exits with the button's message.`
+            : `${text} (${url}) popui_get returns button presses.`,
+      );
     },
   );
 
@@ -228,60 +170,6 @@ export function createServer(options: ServerOptions): McpServer {
       return ok(
         `revision ${entry.revision}` + (store.openViews(name) > 0 ? "" : "; no view is open"),
       );
-    },
-  );
-
-  // Called by the view, hidden from the model. One call both reports what the
-  // view has (its state, a render error) and waits for what it lacks.
-  registerAppTool(
-    server,
-    "popui_sync",
-    {
-      description: "Internal: keeps a PopUI view and the server's copy of its state in step.",
-      inputSchema: z.object({
-        name: z.string(),
-        instance: z.string(),
-        build: z.string().optional(),
-        revision: z.number().optional(),
-        push: z.boolean().optional(),
-        state: z.unknown().optional(),
-        error: z.string().nullable().optional(),
-        wait: z.boolean().optional(),
-        message: z.string().optional(),
-      }),
-      _meta: { ui: { resourceUri: VIEW_URI, visibility: ["app"] } },
-    },
-    async (args): Promise<CallToolResult> => {
-      store.hostViewSeen = true;
-      const reply = await sync(store, args);
-      if (!reply) return failure(notFound(slug(args.name), store));
-      return { content: [{ type: "text", text: "ok" }], structuredContent: reply };
-    },
-  );
-
-  server.registerTool(
-    "popui_wait",
-    {
-      title: "Wait for a button",
-      description:
-        "Wait for the user to press a button in an interface; returns its message and the state. " +
-        "With a shell, use the background command popui_show names instead.",
-      inputSchema: z.object({
-        name: z.string(),
-        timeout_s: z.number().min(1).max(600).optional().describe("Default 90."),
-      }),
-      annotations: { readOnlyHint: true },
-    },
-    async ({ name: rawName, timeout_s }): Promise<CallToolResult> => {
-      const name = slug(rawName);
-      if (!store.get(name)) return failure(notFound(name, store));
-      const messages = await store.takeMessages(name, (timeout_s ?? 90) * 1000);
-      const entry = store.get(name)!;
-      const report: Record<string, unknown> = { revision: entry.revision };
-      if (messages.length) report.messages = messages;
-      else report.note = "no button pressed";
-      if (entry.state !== undefined) report.state = entry.state;
-      return ok(JSON.stringify(report));
     },
   );
 

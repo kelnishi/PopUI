@@ -26,8 +26,6 @@ interface Payload {
 
 // Long enough that dragging a slider sends a few states, not one per pause.
 const PUSH_DELAY_MS = 400;
-/** Above this many characters of JSON, the model is sent the changed keys instead of the state. */
-const CONTEXT_FULL_STATE_MAX = 1200;
 const MAX_SYNC_FAILURES = 5;
 
 const instance =
@@ -46,8 +44,6 @@ let build: string | undefined;
 let revision = 0;
 let hasState = false;
 let state: unknown;
-/** The state as the model last knew it: what it supplied, or what the server held at load. */
-let baseline: unknown;
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -114,7 +110,7 @@ function schedulePush(): void {
   pushTimer = setTimeout(() => void flush(), PUSH_DELAY_MS);
 }
 
-/** Sends pending local changes: to the server for popui_get, and to the model's context. */
+/** Sends pending local changes to the server, where popui_get reads them. */
 function flush(): Promise<void> {
   clearTimeout(pushTimer);
   flushing = flushing.then(async () => {
@@ -122,8 +118,6 @@ function flush(): Promise<void> {
     const extra: Record<string, unknown> = {};
     if (dirty) Object.assign(extra, { push: true, state });
     if (pendingError !== undefined) extra.error = pendingError;
-    const pushed = dirty;
-    const error = pendingError;
     dirty = false;
     pendingError = undefined;
     try {
@@ -132,41 +126,8 @@ function flush(): Promise<void> {
     } catch (err) {
       console.warn("[popui] push failed", err);
     }
-    if (pushed || error) await updateModelContext(error ?? null);
   });
   return flushing;
-}
-
-async function updateModelContext(error: string | null): Promise<void> {
-  if (!app.getHostCapabilities()?.updateModelContext) return;
-  try {
-    await app.updateModelContext({
-      content: [{ type: "text", text: error ? `PopUI "${name}" failed to render: ${error}` : contextText() }],
-    });
-  } catch (err) {
-    console.warn("[popui] context update failed", err);
-  }
-}
-
-/**
- * The host replays the latest of these to the model on every turn that follows
- * a change, so a large state is reduced to the keys that differ from the state
- * the model last supplied or was shown.
- */
-function contextText(): string {
-  const full = JSON.stringify(state);
-  if (full.length <= CONTEXT_FULL_STATE_MAX || !isRecord(state) || !isRecord(baseline)) {
-    return `PopUI "${name}" state: ${full}`;
-  }
-  const changed: Record<string, unknown> = {};
-  for (const key of new Set([...Object.keys(state), ...Object.keys(baseline)])) {
-    if (JSON.stringify(state[key]) !== JSON.stringify(baseline[key])) changed[key] = state[key] ?? null;
-  }
-  return `PopUI "${name}" keys the user changed (popui_get for the rest): ${JSON.stringify(changed)}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Takes in what the server holds: a newer component, or a state another writer set. */
@@ -180,7 +141,6 @@ function apply(payload: Payload): void {
     clearTimeout(pushTimer);
     dirty = false;
     state = payload.state;
-    if (payload.writer === "model") baseline = payload.state;
     hasState = true;
     emit();
   }
@@ -190,7 +150,7 @@ function apply(payload: Payload): void {
 let polling = false;
 
 /**
- * Holds one sync call open at a time. MCP Apps lets a view call its server but
+ * Holds one sync call open at a time. A view can call its server but
  * not the reverse, so this is how a popui_set from the model arrives.
  */
 async function poll(): Promise<void> {
@@ -317,7 +277,7 @@ function Notice({ text }: { text: string }) {
 /**
  * Tells a window host how wide the interface wants to be, so the window can
  * fit it. The frame is as wide as the window, so the width is measured with
- * the root shrunk to its content. A chat host ignores the argument.
+ * the root shrunk to its content.
  */
 function reportNaturalWidth(): void {
   setTimeout(() => {
@@ -352,7 +312,6 @@ function load(payload: Payload): void {
   revision = payload.revision;
   hasState = payload.hasState;
   state = payload.state;
-  baseline = payload.state;
 
   try {
     const Component = evaluate(payload.code);

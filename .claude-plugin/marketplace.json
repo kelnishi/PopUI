@@ -1,11 +1,18 @@
 {
   "name": "popui",
-  "owner": { "name": "Kelvin Nishikawa" },
+  "owner": {
+    "name": "Kelvin Nishikawa"
+  },
   "plugins": [
     {
       "name": "popui",
-      "description": "Interfaces Claude writes mid-session, with state you both edit. Built for Claude Code; also renders inline in MCP Apps hosts.",
-      "source": { "source": "github", "repo": "kelnishi/PopUI", "ref": "plugin" }
+      "description": "Interfaces Claude writes mid-session, shown in a window, with state you both edit.",
+      "source": {
+        "source": "github",
+        "repo": "kelnishi/PopUI",
+        "ref": "plugin"
+      }
     }
-  ]
+  ],
+  "description": "PopUI, a Claude Code plugin."
 }

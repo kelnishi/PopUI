@@ -6,7 +6,7 @@ description: The contract for writing a PopUI interface component — the TSX pa
 # Writing a PopUI component
 
 A component is one TSX module with a default-exported React component. `popui_save` compiles it; a view
-renders it inline in the chat, in a sandboxed frame.
+renders it in a window beside the session, in a sandboxed frame.
 
 ```tsx
 import { useSharedState, sendMessage } from "popui";
@@ -65,7 +65,7 @@ edit. The model reads it with `popui_get` and replaces it with `popui_set`, so:
 
 ## Messages
 
-`sendMessage(text)` sends a message to the model; it does not appear in the chat. Call it from a commit action (Confirm, Submit, End
+`sendMessage(text)` sends a message to the model, which starts its next turn. Call it from a commit action (Confirm, Submit, End
 turn), never on every change. The state reaches the model separately, so the text says what happened and
 does not serialize the state.
 
@@ -81,11 +81,11 @@ does not serialize the state.
 
 ## Styling
 
-- Tailwind utility classes, including arbitrary values (`w-[340px]`). `dark:` variants follow the host's
-  theme, so give colours both forms; the frame's background is the chat's own.
-- Size the root for a chat column — `max-w-md` to `max-w-2xl` — and let its height follow the content. Avoid
-  `h-screen`, `min-h-screen` and fixed heights. The same component is shown in a chat and in a window that
-  fits itself to the content, so nothing may size from the viewport.
+- Tailwind utility classes, including arbitrary values (`w-[340px]`). `dark:` variants follow the
+  system theme, so give colours both forms; the frame's background is the window's.
+- Size the root from its content — `max-w-md` to `max-w-2xl` — and let its height follow. Avoid `h-screen`,
+  `min-h-screen` and fixed heights: the window fits itself to the interface, so nothing may size from the
+  viewport.
 - Match the control to the data: a slider for a range, a toggle for a boolean, a button group or select for
   an enumeration, a text field only for free text.
 - Icons come from `lucide-react` (`<Check size={16} />`) or emoji.
