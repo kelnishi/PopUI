@@ -31,4 +31,6 @@ PopUI is an MCP Apps server. The Electron companion app is removed.
   opens without browser chrome where Chrome, Edge, Brave or Chromium is installed.
 - **Render check:** `popui_save` renders a component once in a headless browser and returns a render failure.
 - **Deleting:** `popui_set` with `delete: true` removes a saved interface.
+- **Install:** `claude plugin install popui --marketplace kelnishi/PopUI`. The marketplace entry installs from
+  the `plugin` branch, which carries the built server.
 - **Fixed:** an interface name could contain path separators and write outside the interfaces folder.

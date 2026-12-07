@@ -27,7 +27,8 @@
     "test": "npm run build && node --test \"test/*.test.ts\"",
     "check": "npm run typecheck && npm test",
     "dev:host": "npm run build && node scripts/dev-host.mjs",
-    "pack:mcpb": "npm run build && node scripts/pack-mcpb.mjs"
+    "pack:mcpb": "npm run build && node scripts/pack-mcpb.mjs",
+    "release:plugin": "node scripts/release-plugin.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",

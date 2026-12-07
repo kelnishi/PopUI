@@ -1,7 +1,7 @@
 # PopUI
 
+![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
 ![MCP Apps](https://img.shields.io/badge/MCP-Apps-blueviolet)
-[![GitHub release](https://img.shields.io/github/v/release/kelnishi/PopUI?label=release)](https://github.com/kelnishi/PopUI/releases/latest)
 
 A session is a poor place to tune a value, pick among options or move a piece on a board: the user describes
 in words what a control would let them do directly. PopUI lets Claude put that control on screen, and keeps
@@ -12,29 +12,77 @@ and pressing one of its buttons starts the session's next turn. It is also an
 [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) server, so a chat host that supports MCP Apps
 draws the same interface inline.
 
-## What it adds to a host
+## Install
 
-A host's own MCP Apps render interfaces that a server's author built in advance. PopUI's interface is made
-during the conversation, for the question at hand:
+### Claude Code
 
-- **The model makes the interface.** A control panel is a short spec; anything else is a React component.
-- **State is shared.** The user's edits reach the model, and the model's edits appear in the view the user
-  is looking at, without a new frame.
-- **The interface can speak.** A button's message reaches Claude as a turn of its own in Claude Code, and
-  as the result of `popui_wait` in a chat host. PopUI never types into the chat for the user.
-- **Interfaces persist.** Each is saved by name with its last state, and shows again in a later session.
+```sh
+claude plugin install popui --marketplace kelnishi/PopUI
+```
 
-## Tools
+Inside a session the same line works as `/plugin install popui --marketplace kelnishi/PopUI`. Start a new
+session afterwards. The plugin brings the server, two skills, the `popui-builder` agent, and the module that
+turns a button press into a turn. It needs Node 20 or later, and Claude Code 2.1.292 or later for the
+one-line form; on an earlier version, add the marketplace and install in two steps:
 
-| Tool | Does |
-|---|---|
-| `popui_show` | Shows an interface inline, from a `panel` spec or the name of a saved one. |
-| `popui_save` | Compiles and saves a TSX component under a name, and renders it once out of sight to report a failure. Displays nothing. |
-| `popui_get` | Reads the state, including the user's edits; without a name, lists saved interfaces. |
-| `popui_set` | Merges a `patch` into the state, or replaces it; an open view updates in place. `delete` removes the interface. |
-| `popui_wait` | Holds until the user presses a button, then returns its message and the state. |
+```sh
+claude plugin marketplace add kelnishi/PopUI
+claude plugin install popui@popui
+```
 
-A panel needs no code:
+`claude plugin update popui@popui` takes a new release. A session that was open during the update keeps the
+tool list it started with, so restart it.
+
+Windows open without tabs or an address bar where Chrome, Edge, Brave or Chromium is installed. Any other
+machine gets a tab in the default browser.
+
+### Claude Desktop and other MCP Apps hosts
+
+Build the bundle from a clone, then open it:
+
+```sh
+git clone https://github.com/kelnishi/PopUI && cd PopUI
+npm install && npm run pack:mcpb
+open build/popui.mcpb
+```
+
+A host that takes a stdio server by command runs `node /path/to/PopUI/dist/server.js` after `npm run build`.
+The server offers its skills over MCP Skills (`skill://popui/SKILL.md`), so a host that supports that
+extension needs no separate skill install.
+
+## Use
+
+Ask for an interface in plain words. Claude chooses how to make it.
+
+> Show me a panel with a hue slider, a warm/cool select and a locked toggle, with an Apply button.
+
+| You want | Say | What happens |
+|---|---|---|
+| Labelled controls | "Give me a panel to tune these four values." | Claude sends a **panel spec**: a short list of fields and buttons. No code is written. |
+| Anything a panel cannot draw | "Build a tic-tac-toe board I can play on." | Claude briefs the `popui-builder` agent, which writes a React **component** and saves it. Its source stays out of your session. |
+| A saved interface again | "Show the `traits` panel." | Interfaces are saved by name with their last state, across sessions. |
+| Claude to read it | "What's the hue set to?" | Claude reads the state, including your edits. |
+| Claude to change it | "Set the hue to 40 and lock it." | The open interface updates in place. |
+| To act on it | Press one of its buttons. | The button's message and the state reach Claude. Nothing is typed into the chat. |
+| It changed | "Add a Reset button." | Claude shows the new panel in the same window; fields that remain keep their values. |
+| It gone | "Close the panel." / "Delete the `traits` panel." | The window closes; a deleted interface is removed with its state. |
+
+### In Claude Code
+
+- **The window** opens when Claude shows an interface, sized to it, and is reused for later changes. It
+  survives a session reload, and closes itself two minutes after its session ends.
+- **A button press starts a turn.** Claude does not wait or poll in the meantime; the press arrives as a
+  message from the popui plugin with the state attached.
+- **A component is checked before you see it.** When the builder saves one, the server renders it once in a
+  headless browser and returns any render error to the builder.
+
+### In a chat host
+
+The interface is drawn inline in the conversation. A button press reaches Claude while it is waiting on the
+interface (`popui_wait`); a press nobody waited for is delivered the next time Claude reads the state. A chat
+host cannot close an inline panel, and a second show adds another copy.
+
+### A panel spec
 
 ```json
 { "name": "tone",
@@ -45,8 +93,18 @@ A panel needs no code:
     "actions": [ { "label": "Apply", "message": "Apply this tone." } ] } }
 ```
 
-Field types are `slider`, `number`, `toggle`, `select`, `text` and `color`. `examples/` holds two written
-components.
+Field types are `slider`, `number`, `toggle`, `select`, `text` and `color`. The state of this panel is
+`{ "hue": 210, "mode": "warm", "locked": false }`. `examples/` holds two written components.
+
+## Tools
+
+| Tool | Does |
+|---|---|
+| `popui_show` | Shows an interface, from a `panel` spec or the name of a saved one. `window` opens a window in a host that would draw inline; `close` closes an interface's window. |
+| `popui_save` | Compiles and saves a TSX component under a name, and renders it once out of sight to report a failure. Displays nothing. |
+| `popui_get` | Reads the state, including the user's edits and any uncollected button presses; `since` answers `unchanged` when nothing moved. Without a name, lists saved interfaces. |
+| `popui_set` | Merges a `patch` into the state, or replaces it; an open view updates in place. `delete` removes the interface. |
+| `popui_wait` | Holds until the user presses a button, then returns its message and the state. For hosts with no other way to hear a press. |
 
 ## What it costs the session
 
@@ -60,64 +118,54 @@ An interface is only worth showing if it is cheaper than the typing it replaces,
 - **State travels as little as possible.** `popui_get` answers `unchanged` to a `since` revision,
   `popui_set` takes a `patch`, and the view tells the model about a large state by its changed keys.
 - **A component's errors go to the model.** A syntax error is the result of `popui_save`. So is a render
-  failure where Chrome, Edge, Brave or Chromium is installed: the server renders the component once in a
-  headless browser, in the same sandboxed frame a user's view gets. Elsewhere it appears in `popui_get`.
+  failure where Chrome, Edge, Brave or Chromium is installed. Elsewhere it appears in `popui_get`.
 
-## Install
+## Settings
 
-Build first: `npm install && npm run build`.
-
-| Host | How |
+| Variable | Effect |
 |---|---|
-| Claude Desktop | `npm run pack:mcpb`, then open `build/popui.mcpb`. |
-| Claude Code | Add this folder as a plugin. It brings the server, both skills and the `popui-builder` agent. |
-| Any MCP host | Run `node /path/to/popui/dist/server.js` as a stdio server. |
+| `POPUI_HOME` | Where interfaces and their state are stored. Default `~/.popui`. |
+| `POPUI_BROWSER` | `default` opens windows as tabs in the default browser. `none` opens nothing and skips the render check; the window's address is in the tool result. |
 
-The server offers its skills over MCP Skills (`skill://popui/SKILL.md`), so a host that supports that
-extension needs no separate skill install. Interfaces are stored in `~/.popui`, or in `POPUI_HOME`.
+## How it works
 
-## In Claude Code
+A stdio server holds each interface's compiled component and state. One page, the **view**, contains React,
+Tailwind and lucide icons; it receives the component a call names and runs it.
 
-A coding session has nowhere to draw a frame, so the interface opens in a window of its own, and a button
-press starts the session's next turn. Nothing is typed into the chat, and no tool call is held open.
+- **Components compile on the server.** The view's content security policy forbids `eval`, so the server
+  turns TSX into plain JavaScript and the view runs it as an inline script, which the policy allows.
+- **The view polls for the model's edits.** A view can call its server and not the reverse, so the view
+  holds one `popui_sync` call open and the server answers it when the state changes.
+- **The view has no network.** A component imports only `react`, `lucide-react` and `popui`.
+- **A window is a small host.** It is a page on a loopback address with a random token in its path, framing
+  the view under the sandbox and content security policy the MCP Apps specification prescribes. The address
+  is kept in `~/.popui/window.json`, which is how a window finds its server again after a reload.
+- **A press is carried by a plugin module** (`hooks/register.ts`). It listens to the server on the window's
+  address and submits the button's message, with the state, as a prompt.
+- **A component never runs in the server.** The render check uses a headless browser, in the same sandboxed
+  frame a user's view gets.
 
-- **The window** is a page on a loopback address with a random token in its path, framing the same view
-  under the same content security policy. Chrome, Edge, Brave or Chromium shows it without tabs or an address
-  bar, sized to the interface; any other machine gets a browser tab. `POPUI_BROWSER=default` forces the tab
-  and `POPUI_BROWSER=none` opens nothing (the address is in the tool result).
-- **A reload keeps the window.** The server takes the same address when it restarts (`~/.popui/window.json`),
-  and the page starts again with it. A window whose session has ended closes itself after two minutes.
-- **The press** is carried by a module of the plugin (`hooks/register.ts`). It listens to the server on the
-  window's address and submits the button's message, with the state, as a prompt.
-
-A session with a shell and no such module can wait on a window itself, with a background command that exits
-on a press:
+A session with a shell and no plugin module can wait on a window with a background command that exits on a
+press:
 
 ```sh
 node dist/server.js wait <window address>   # prints {"messages":[…],"revision":…,"state":…}
 ```
 
-## How it works
-
-A stdio server holds each interface's compiled component and state. `popui_show` is bound to one MCP App
-resource, `ui://popui/view.html`: a frame containing React, Tailwind and lucide icons, which receives the
-component named by the call and runs it.
-
-- **Components compile on the server.** The frame's content security policy forbids `eval`, so the server
-  turns TSX into plain JavaScript and the frame runs it as an inline script, which the policy allows.
-- **The view polls for the model's edits.** MCP Apps lets a view call its server and not the reverse, so the
-  view holds one `popui_sync` call open and the server answers it when the state changes.
-- **The frame has no network.** A component imports only `react`, `lucide-react` and `popui`.
-
 ## Develop
 
 ```sh
-npm run check      # type-check, build, test
-npm run dev:host   # a local page that plays the host: calls tools, frames the view
+npm install
+npm run check            # type-check, build, test
+claude --plugin-dir .    # a session with the plugin loaded from this checkout
+npm run dev:host         # a local page that plays an MCP Apps host: calls tools, frames the view
+npm run pack:mcpb        # build/popui.mcpb
+npm run release:plugin   # commit HEAD plus its built dist/ to the `plugin` branch
 ```
 
-`scripts/dev-host.mjs` frames the view under the sandbox attributes and the content security policy the
-MCP Apps specification prescribes, which is the quickest way to see a change to `src/view/`.
+`main` carries source only; `dist/` is ignored. The marketplace entry installs from the **`plugin`** branch,
+where each commit is a release: the source commit's tree with the built `dist/` added. `release:plugin`
+writes that commit without touching the working tree, and `git push origin plugin` publishes it.
 
 ## Sponsorship
 

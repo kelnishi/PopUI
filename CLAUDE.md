@@ -17,8 +17,9 @@ session working on the code needs beyond it.
   window (`src/server/popout.ts`) when none does.
 - **No native app, by decision.** Nothing here is signed or notarized. A request for a window outside the
   chat is answered by the host's `fullscreen` and `pip` display modes, which the view does not yet request.
-- **The Claude Code plugin needs `dist/`,** which is ignored by git, so a plugin installed straight from
-  GitHub has no server until `dist/` is published some other way (an npm package, or committed builds).
+- **The plugin installs from the `plugin` branch,** not from `main`: `dist/` is ignored by git, and
+  `npm run release:plugin` commits HEAD plus its build there (`.claude-plugin/marketplace.json` names the
+  branch). A change reaches users only when that branch is rebuilt and pushed.
 - **`mcp-remote/`** in the working tree is an untracked checkout of `kelnishi/mcp-remote`. Nothing references it.
 
 ## Constraints that shape the code
@@ -54,4 +55,5 @@ session working on the code needs beyond it.
 npm run check      # tsc for server and view, build, node --test
 npm run dev:host   # stand-in host on http://127.0.0.1:4700
 npm run pack:mcpb  # build/popui.mcpb
+npm run release:plugin  # HEAD plus its dist/, committed to the plugin branch
 ```
