@@ -1,53 +1,143 @@
-# PopUI - Collaborative UX for Claude Desktop
+# PopUI
 
-![Platform](https://img.shields.io/badge/platform-macOS-lightgrey?logo=apple)
-![Claude Desktop](https://img.shields.io/badge/Claude-Desktop-blueviolet)
-[![GitHub release](https://img.shields.io/github/v/release/kelnishi/PopUI?label=release)](https://github.com/kelnishi/PopUI/releases/latest)
+![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)
 
-<img width="400" alt="Screenshot 2025-04-09 at 8 09 01 PM" src="https://github.com/user-attachments/assets/73a5ee83-db9d-40b4-9f3b-b64a5ac901fc" />
+A session is a poor place to tune a value, pick among options or move a piece on a board: the user describes
+in words what a control would let them do directly. PopUI lets Claude put that control on screen, and keeps
+one **state** behind it that the user edits by hand and Claude edits through tools.
 
-## Overview
-PopUI is a companion desktop app for macOS that gives [Claude Desktop](https://claude.ai/download) new tools.
+PopUI is a **Claude Code** plugin. The interface opens in a window beside the session, and pressing one of
+its buttons starts the session's next turn.
 
-Leveraging Claude's ability to create user interfaces, PopUI creates a bi-directional bridge to a visual context.
-- Claude creates and automatically displays a user interface (similar to artifacts)
-- Claude can read changes done in the UI and use the UI as a visual context
-- Claude can also push changes to the UI, visually updating it for the user
-- The UI can send events and text back to chat, obviating the need for  keyboard input in the loop
+## Install
 
-## Collaborative UX
-### How is this different from Artifacts?
-PopUI closes the interaction loop. While Claude Artifacts can generate interactive UI elements, any events or changes that happen in them are trapped outside of the chat conversation. With PopUI, Claude has tools to interrogate and manipulate the external state, allowing Claude to build further conversation on top of that shared context.
+```sh
+claude plugin install popui --marketplace kelnishi/PopUI
+```
 
-### Realtime visual context
-PopUI also gives the Claude and the user the ability to receive and manipulate visual context. 
+Inside a session the same line works as `/plugin install popui --marketplace kelnishi/PopUI`. Start a new
+session afterwards. The plugin brings the server, two skills, the `popui-builder` agent, and the module that
+turns a button press into a turn. It needs Node 20 or later, and Claude Code 2.1.292 or later for the
+one-line form; on an earlier version, add the marketplace and install in two steps:
 
-Some examples:
-- Instantly build control panels for tweaking and refining values in the chat
-- Talk to Claude about colors with a color picker with swatches.
-- Talk to Claude about a physical layout
-- Play turn-based games with Claude on a shared gameboard
-- Give Claude a sense of time with a real-time wall clock
-- Give Claude a literal face to express its emotions during the chat
+```sh
+claude plugin marketplace add kelnishi/PopUI
+claude plugin install popui@popui
+```
 
-## Installation
-Just download the [latest release](https://github.com/kelnishi/PopUI/releases/latest/) and launch the app.
+`claude plugin update popui@popui` takes a new release. A session that was open during the update keeps the
+tool list it started with, so restart it.
 
-### Automatic SSE Proxy to Claude Desktop
-PopUI provides all its dependencies to function, even the MCP gateway for Claude!
-The first time you launch PopUI, you'll be asked to install into Claude Desktop. After this, PopUI will be launched by Claude Desktop and automatically connected as an MCP server.
+Windows open without tabs or an address bar where Chrome, Edge, Brave or Chromium is installed. Any other
+machine gets a tab in the default browser.
 
-You can access all the created user interfaces from the settings window or from the menubar icon.
-<img width="724" alt="Screenshot PopUI 0 1 0" src="https://github.com/user-attachments/assets/4ab95806-4a42-4768-9354-a95399045efb" />
+## Use
 
-## Sponsorship & Collaboration
+Ask for an interface in plain words. Claude chooses how to make it.
 
-PopUI was my [MCP](https://modelcontextprotocol.io/introduction) hackathon entry.
+> Show me a panel with a hue slider, a warm/cool select and a locked toggle, with an Apply button.
 
-If you like it, please consider supporting me through sponsorship or work opportunities.
+| You want | Say | What happens |
+|---|---|---|
+| Labelled controls | "Give me a panel to tune these four values." | Claude sends a **panel spec**: a short list of fields and buttons. No code is written. |
+| Anything a panel cannot draw | "Build a tic-tac-toe board I can play on." | Claude briefs the `popui-builder` agent, which writes a React **component** and saves it. Its source stays out of your session. |
+| A saved interface again | "Show the `traits` panel." | Interfaces are saved by name with their last state, across sessions. |
+| Claude to read it | "What's the hue set to?" | Claude reads the state, including your edits. |
+| Claude to change it | "Set the hue to 40 and lock it." | The open interface updates in place. |
+| To act on it | Press one of its buttons. | The button's message and the state reach Claude. It starts Claude's next turn. |
+| It changed | "Add a Reset button." | Claude shows the new panel in the same window; fields that remain keep their values. |
+| It gone | "Close the panel." / "Delete the `traits` panel." | The window closes; a deleted interface is removed with its state. |
 
-_My Apple Developer membership cost $100/year 💸 Oh for codesign..._ 
+- **The window** opens when Claude shows an interface, sized to it, and is reused for later changes. It
+  survives a session reload, and closes itself two minutes after its session ends.
+- **A button press starts a turn.** Claude does not wait or poll in the meantime; the press arrives as a
+  message from the popui plugin with the state attached.
+- **A component is checked before you see it.** When the builder saves one, the server renders it once in a
+  headless browser and returns any render error to the builder.
 
-[Sponsor me](https://github.com/sponsors/kelnishi) or [connect with me on LinkedIn](https://www.linkedin.com/in/kelnishi) if you're interested in collaborating!
+### A panel spec
 
-[⭐Stars⭐](https://github.com/kelnishi/PopUI/stargazers) are always appreciated!
+```json
+{ "name": "tone",
+  "panel": { "title": "Tone",
+    "fields": [ { "key": "hue", "type": "slider", "max": 360, "value": 210 },
+                { "key": "mode", "type": "select", "options": ["warm", "cool"] },
+                { "key": "locked", "type": "toggle" } ],
+    "actions": [ { "label": "Apply", "message": "Apply this tone." } ] } }
+```
+
+Field types are `slider`, `number`, `toggle`, `select`, `text` and `color`. The state of this panel is
+`{ "hue": 210, "mode": "warm", "locked": false }`. `examples/` holds two written components.
+
+## Tools
+
+| Tool | Does |
+|---|---|
+| `popui_show` | Shows an interface in a window, from a `panel` spec or the name of a saved one. `close` closes the window. |
+| `popui_save` | Compiles and saves a TSX component under a name, and renders it once out of sight to report a failure. Displays nothing. |
+| `popui_get` | Reads the state, including the user's edits and any uncollected button presses; `since` answers `unchanged` when nothing moved. Without a name, lists saved interfaces. |
+| `popui_set` | Merges a `patch` into the state, or replaces it; an open view updates in place. `delete` removes the interface. |
+
+## What it costs the session
+
+An interface is only worth showing if it is cheaper than the typing it replaces, so the design counts tokens:
+
+- **Four tool definitions, about 650 tokens,** are all a session carries until it uses PopUI. How to use it
+  lives in two skills that load on demand: `popui` for the session, `popui-component` for whoever writes a
+  component.
+- **A panel spec is about a hundred tokens.** A component is one to three thousand, so the `popui` skill
+  sends that work to a subagent (`popui-builder`), and its source never enters the session.
+- **State travels as little as possible.** `popui_get` answers `unchanged` to a `since` revision,
+  `popui_set` takes a `patch`, and a button press carries the state with it.
+- **A component's errors go to the model.** A syntax error is the result of `popui_save`. So is a render
+  failure where Chrome, Edge, Brave or Chromium is installed. Elsewhere it appears in `popui_get`.
+
+## Settings
+
+| Variable | Effect |
+|---|---|
+| `POPUI_HOME` | Where interfaces and their state are stored. Default `~/.popui`. |
+| `POPUI_BROWSER` | `default` opens windows as tabs in the default browser. `none` opens nothing and skips the render check; the window's address is in the tool result. |
+
+## How it works
+
+A stdio server holds each interface's compiled component and state. One page, the **view**, contains React,
+Tailwind and lucide icons; it receives the component a call names and runs it.
+
+- **Components compile on the server.** The view's content security policy forbids `eval`, so the server
+  turns TSX into plain JavaScript and the view runs it as an inline script, which the policy allows.
+- **The view polls for the model's edits.** A page can call its server and not the reverse, so the view
+  holds one request open and the server answers it when the state changes.
+- **The view has no network.** A component imports only `react`, `lucide-react` and `popui`.
+- **A window is a small host.** It is a page on a loopback address with a random token in its path, framing
+  the view in a sandboxed frame under a content security policy with no network access. The address
+  is kept in `~/.popui/window.json`, which is how a window finds its server again after a reload.
+- **A press is carried by a plugin module** (`hooks/register.ts`). It listens to the server on the window's
+  address and submits the button's message, with the state, as a prompt.
+- **A component never runs in the server.** The render check uses a headless browser, in the same sandboxed
+  frame a user's view gets.
+
+A session started without the plugin's module can wait on a window with a background command that exits on a
+press:
+
+```sh
+node dist/server.js wait <window address>   # prints {"messages":[…],"revision":…,"state":…}
+```
+
+## Develop
+
+```sh
+npm install
+npm run check            # type-check, build, test
+claude --plugin-dir .    # a session with the plugin loaded from this checkout
+npm run release:plugin   # commit HEAD plus its built dist/ to the `plugin` branch
+```
+
+`main` carries source only; `dist/` is ignored. The marketplace entry installs from the **`plugin`** branch,
+where each commit is a release: the source commit's tree with the built `dist/` added. `release:plugin`
+writes that commit without touching the working tree, and `git push origin plugin` publishes it.
+
+## Sponsorship
+
+[Sponsor me](https://github.com/sponsors/kelnishi) or
+[connect on LinkedIn](https://www.linkedin.com/in/kelnishi) if you would like to collaborate.

@@ -1,0 +1,20 @@
+{
+  "name": "popui",
+  "version": "0.2.0",
+  "description": "Interfaces Claude writes mid-session, shown in a window, with state you both edit.",
+  "author": {
+    "name": "Kelvin Nishikawa"
+  },
+  "repository": "https://github.com/kelnishi/PopUI",
+  "mcpServers": {
+    "popui": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/dist/server.js"
+      ],
+      "env": {
+        "POPUI_BRIDGE": "mod"
+      }
+    }
+  }
+}

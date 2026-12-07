@@ -1,0 +1,207 @@
+import { spawn } from "node:child_process";
+// Drives the built server over stdio, as a host would.
+import assert from "node:assert/strict";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { after, before, test } from "node:test";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+
+const COUNTER = `import { useSharedState } from "popui";
+export default function Counter() {
+  const [state, setState] = useSharedState({ count: 0 });
+  return <button onClick={() => setState({ count: state.count + 1 })}>{state.count}</button>;
+}`;
+
+let client: Client;
+
+const text = (result: any): string => result.content.map((block: any) => block.text).join("\n");
+let windowBase = "";
+const call = async (name: string, args: Record<string, unknown> = {}): Promise<any> => {
+  // The view's side of a sync travels over the window's own address.
+  if (name === "popui_sync") {
+    const response = await fetch(`${windowBase}/sync`, { method: "POST", body: JSON.stringify(args) });
+    return { structuredContent: await response.json() };
+  }
+  const result: any = await client.callTool({ name, arguments: args });
+  const address = /http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}/.exec(text(result));
+  if (address) windowBase = address[0];
+  return result;
+};
+
+before(async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "popui-test-"));
+  client = new Client({ name: "test-host", version: "0" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["dist/server.js"],
+      env: { ...process.env, POPUI_HOME: home, POPUI_BROWSER: "none" } as Record<string, string>,
+      stderr: "inherit",
+    }),
+  );
+});
+
+after(() => client.close());
+
+test("lists four tools", async () => {
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), [
+    "popui_get",
+    "popui_save",
+    "popui_set",
+    "popui_show",
+  ]);
+});
+
+test("save reports a compile error and stores nothing", async () => {
+  const result = await call("popui_save", { name: "broken", tsx: "export default () => <div>" });
+  assert.equal(result.isError, true);
+  assert.match(text(result), /Syntax error/);
+  assert.equal(text(await call("popui_get")), "[]");
+});
+
+test("show refuses a name that was never saved", async () => {
+  const result = await call("popui_show", { name: "missing" });
+  assert.equal(result.isError, true);
+  assert.match(text(result), /No interface named "missing"/);
+});
+
+test("save, show, then state moves both ways", async () => {
+  assert.match(text(await call("popui_save", { name: "counter", tsx: COUNTER })), /Saved "counter"/);
+
+  const shown = await call("popui_show", { name: "counter" });
+  assert.match(text(shown), /^Showing "counter" \(revision 1\)\./);
+  assert.doesNotMatch(text(shown), /createElement/, "compiled code stays out of the model's text");
+  // A view that has just opened asks for the component by name.
+  const payload = (await call("popui_sync", { name: "counter", instance: "view-1" })).structuredContent;
+  assert.match(payload.code, /createElement/);
+  assert.equal(payload.hasState, false);
+
+  // The view reports the component's initial state.
+  const base = { name: "counter", instance: "view-1", build: payload.build };
+  const pushed = await call("popui_sync", { ...base, revision: payload.revision, push: true, state: { count: 0 } });
+  assert.equal(pushed.structuredContent.code, undefined, "a view that holds the build is not resent it");
+  let got = JSON.parse(text(await call("popui_get", { name: "counter" })));
+  assert.deepEqual(got.state, { count: 0 });
+  assert.equal(got.open, undefined, "an open view is the unmarked case");
+
+  // The model sets a state while the view waits.
+  const waiting = call("popui_sync", { ...base, revision: pushed.structuredContent.revision, wait: true });
+  assert.match(text(await call("popui_set", { name: "counter", patch: { count: 5 } })), /^revision \d+$/);
+  const woken = (await waiting).structuredContent;
+  assert.deepEqual(woken.state, { count: 5 });
+  assert.equal(woken.writer, "model");
+
+  // The user clicks; the model reads it.
+  await call("popui_sync", { ...base, revision: woken.revision, push: true, state: { count: 6 } });
+  got = JSON.parse(text(await call("popui_get", { name: "counter" })));
+  assert.deepEqual(got.state, { count: 6 });
+});
+
+test("a view holding an old build is sent the new one, and its push is dropped", async () => {
+  const before = (await call("popui_sync", { name: "counter", instance: "view-1" })).structuredContent;
+  await call("popui_save", { name: "counter", tsx: COUNTER.replace("count: 0", "count: 100") });
+
+  const reply = (
+    await call("popui_sync", {
+      name: "counter",
+      instance: "view-1",
+      build: before.build,
+      revision: before.revision,
+      push: true,
+      state: { count: 7 },
+    })
+  ).structuredContent;
+  assert.notEqual(reply.build, before.build);
+  assert.match(reply.code, /count: 100/);
+  assert.equal(reply.hasState, false);
+});
+
+test("a render error reaches popui_get and clears on the next good render", async () => {
+  const { build } = (await call("popui_sync", { name: "counter", instance: "view-1" })).structuredContent;
+  const base = { name: "counter", instance: "view-1", build };
+  await call("popui_sync", { ...base, error: "TypeError: x is undefined" });
+  assert.match(JSON.parse(text(await call("popui_get", { name: "counter" }))).renderError, /TypeError/);
+  await call("popui_sync", { ...base, error: null });
+  assert.equal(JSON.parse(text(await call("popui_get", { name: "counter" }))).renderError, undefined);
+});
+
+test("set accepts a state sent as a JSON string", async () => {
+  await call("popui_set", { name: "counter", state: '{"count": 3}' });
+  assert.deepEqual(JSON.parse(text(await call("popui_get", { name: "counter" }))).state, { count: 3 });
+});
+
+test("get with since answers unchanged until the state moves", async () => {
+  const { revision } = JSON.parse(text(await call("popui_get", { name: "counter" })));
+  assert.equal(text(await call("popui_get", { name: "counter", since: revision })), "unchanged");
+  await call("popui_set", { name: "counter", patch: { count: 4 } });
+  assert.deepEqual(JSON.parse(text(await call("popui_get", { name: "counter", since: revision }))).state, {
+    count: 4,
+  });
+});
+
+test("a panel spec is shown without a component being written", async () => {
+  const shown = await call("popui_show", {
+    name: "tone",
+    panel: {
+      fields: [
+        { key: "hue", type: "slider", max: 360, value: 210 },
+        { key: "locked", type: "toggle" },
+      ],
+      actions: [{ label: "Apply", message: "Apply the tone." }],
+    },
+  });
+  assert.match(text(shown), /^Showing "tone" \(revision 1\)\./);
+  const view = (await call("popui_sync", { name: "tone", instance: "view-2" })).structuredContent;
+  assert.match(view.code, /Panel/);
+  assert.deepEqual(JSON.parse(text(await call("popui_get"))), ["counter", "tone"]);
+});
+
+test("offers its skills to hosts that support MCP Skills", async () => {
+  const { resources } = await client.listResources();
+  const uris = resources.map((resource) => resource.uri).filter((uri) => uri.startsWith("skill://"));
+  assert.deepEqual(uris.sort(), ["skill://popui-component/SKILL.md", "skill://popui/SKILL.md"]);
+});
+
+test("show names a window address, and a press there ends the background wait command", async () => {
+  const shown = await call("popui_show", { name: "tone" });
+
+  const url = text(shown).match(/wait (http:\/\/127\.0\.0\.1:\d+\/\S+?)`/)![1]!;
+  assert.match(await (await fetch(url)).text(), /id="view"/);
+
+  // A button pressed in the window ends the background wait command.
+  const command = text(shown).match(/`node "([^"]+)" wait /)![1]!;
+  const child = spawn(process.execPath, [command, "wait", url, "10"]);
+  let out = "";
+  child.stdout.on("data", (chunk) => (out += chunk));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await fetch(url.replace("/i/tone", "/sync"), {
+    method: "POST",
+    body: JSON.stringify({ name: "tone", instance: "w2", message: "Apply the tone." }),
+  });
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  assert.equal(code, 0);
+  assert.deepEqual(JSON.parse(out).messages, ["Apply the tone."]);
+});
+
+test("a press nobody waited for is returned by popui_get, once", async () => {
+  await call("popui_sync", { name: "tone", instance: "v9", message: "Later." });
+  assert.deepEqual(JSON.parse(text(await call("popui_get", { name: "tone" }))).messages, ["Later."]);
+  assert.equal(JSON.parse(text(await call("popui_get", { name: "tone" }))).messages, undefined);
+});
+
+test("a changed panel spec keeps the values of its fields, and delete removes the interface", async () => {
+  const fields = [{ key: "a", type: "number", value: 1 }];
+  await call("popui_show", { name: "keeper", panel: { fields } });
+  await call("popui_set", { name: "keeper", state: { a: 7 } });
+  const reshown = await call("popui_show", {
+    name: "keeper",
+    panel: { fields: [...fields, { key: "b", type: "toggle" }] },
+  });
+  assert.match(text(reshown), /State: \{"a":7\}/);
+
+  assert.equal(text(await call("popui_set", { name: "keeper", delete: true })), 'Deleted "keeper".');
+  assert.equal((await call("popui_get", { name: "keeper" })).isError, true);
+});
