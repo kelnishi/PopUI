@@ -68,3 +68,13 @@ bridge.oninitialized = () => {
 dark.addEventListener("change", () => void bridge.sendHostContextChange({ theme: theme() }));
 
 void bridge.connect(new PostMessageTransport(iframe.contentWindow!, iframe.contentWindow!));
+
+// The stream tells the server this window exists, and carries its request to close.
+const events = new EventSource(`${base}/events/${encodeURIComponent(name)}`);
+events.addEventListener("close", () => {
+  events.close();
+  window.close();
+  // A tab the user opened by hand cannot close itself.
+  iframe.remove();
+  status.textContent = "Closed by the session. This tab can be closed.";
+});

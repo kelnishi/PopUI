@@ -96,12 +96,20 @@ export function createServer(options: ServerOptions): McpServer {
         panel: panelSchema.optional(),
         state: z.unknown().optional().describe("Initial state override."),
         window: z.boolean().optional().describe("Open in a browser window instead of inline."),
+        close: z.boolean().optional().describe("Close its window instead of showing."),
       }),
       _meta: { ui: { resourceUri: VIEW_URI } },
     },
-    async ({ name: rawName, panel, state, window }): Promise<CallToolResult> => {
+    async ({ name: rawName, panel, state, window, close }): Promise<CallToolResult> => {
       const name = slug(rawName);
       if (!name) return failure("name must contain a letter or digit.");
+      if (close) {
+        return ok(
+          options.popout?.closeWindow(name)
+            ? `Closed "${name}".`
+            : `"${name}" has no window open; an inline panel stays in the chat.`,
+        );
+      }
       if (panel) {
         const source = panelSource(panel);
         const compiled = compile(source);

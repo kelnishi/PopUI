@@ -36,17 +36,35 @@ export class Popout {
   private readonly token = randomBytes(16).toString("hex");
   private server: http.Server | undefined;
   private port = 0;
+  /** The open windows of each interface, as the event streams their pages hold. */
+  private windows = new Map<string, Set<http.ServerResponse>>();
   private readonly options: PopoutOptions;
 
   constructor(options: PopoutOptions) {
     this.options = options;
   }
 
-  /** Opens the window and returns its address, so the user has it if the launch fails. */
+  /**
+   * Opens the window and returns its address, so the user has it if the launch
+   * fails. An interface whose window is open keeps that window: its view takes
+   * a new component or state through sync.
+   */
   async show(name: string): Promise<string> {
     const url = await this.url(name);
-    (this.options.open ?? openInBrowser)(url);
+    if (!this.isOpen(name)) (this.options.open ?? openInBrowser)(url);
     return url;
+  }
+
+  isOpen(name: string): boolean {
+    return (this.windows.get(name)?.size ?? 0) > 0;
+  }
+
+  /** Asks every window of an interface to close, and reports whether any was open. */
+  closeWindow(name: string): boolean {
+    const open = this.windows.get(name);
+    if (!open?.size) return false;
+    for (const res of open) res.write("event: close\ndata: {}\n\n");
+    return true;
   }
 
   async url(name: string): Promise<string> {
@@ -104,6 +122,17 @@ export class Popout {
       const reply = await sync(store, (await readJson(req)) as SyncArgs);
       if (!reply) res.writeHead(404).end();
       else json(res, reply);
+    } else if (req.method === "GET" && route === "events" && rest) {
+      // Held open for the life of the window: it is how the server knows the
+      // window exists, and how it tells the page to close.
+      const name = slug(decodeURIComponent(rest));
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" });
+      res.write(": open\n\n");
+      let open = this.windows.get(name);
+      if (!open) this.windows.set(name, (open = new Set()));
+      open.add(res);
+      const set = open;
+      req.on("close", () => set.delete(res));
     } else if (req.method === "GET" && route === "wait" && rest) {
       // Held open until a button is pressed; the `wait` command calls it in a loop.
       const name = slug(decodeURIComponent(rest));

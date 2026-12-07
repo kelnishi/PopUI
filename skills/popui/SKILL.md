@@ -48,6 +48,7 @@ Only where the host has no subagents, read `popui-component` and call `popui_sav
   they changed) in your context with their next message. Look there before calling `popui_get`.
 - `popui_get` takes `since`, the last revision you saw, and answers `unchanged` when nothing moved.
 - `popui_set` takes `patch` to merge top-level keys. Send `state` only to replace everything.
+- `popui_show` with `close: true` closes an interface's window. An inline panel cannot be closed.
 - Use `popui_set` while the interface is on screen. A second `popui_show` adds another copy to the chat.
 - A message arriving from the interface carries the user's intent; the state travels separately.
 

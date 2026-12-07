@@ -67,3 +67,20 @@ test("a wrong token or a foreign Host header is refused", async () => {
   });
   assert.equal(status, 403);
 });
+
+test("an open window is reused, and closes when asked", async () => {
+  const url = await popout.url("panel");
+  const before = opened.length;
+  const stream = await fetch(url.replace("/i/panel", "/events/panel"));
+  const reader = stream.body!.getReader();
+  await reader.read();
+  assert.equal(popout.isOpen("panel"), true);
+
+  await popout.show("panel");
+  assert.equal(opened.length, before, "showing again opens no second window");
+
+  assert.equal(popout.closeWindow("panel"), true);
+  const { value } = await reader.read();
+  assert.match(new TextDecoder().decode(value), /event: close/);
+  await reader.cancel();
+});
