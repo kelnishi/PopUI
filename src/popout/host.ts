@@ -51,7 +51,12 @@ bridge.onmessage = async (params) => {
 };
 
 bridge.onsizechange = ({ height }) => {
-  if (height) iframe.style.height = `${height}px`;
+  if (!height) return;
+  iframe.style.height = `${height}px`;
+  // In a window of its own (a browser's --app mode) the window fits the
+  // interface. A tab ignores the call.
+  const frame = window.outerHeight - window.innerHeight;
+  window.resizeTo(window.outerWidth, Math.min(height + 60 + frame, screen.availHeight));
 };
 
 bridge.oninitialized = () => {

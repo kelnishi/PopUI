@@ -58,12 +58,12 @@ Only where the host has no subagents, read `popui-component` and call `popui_sav
   builder save a fix under the same name, and open views take the new build.
 ## Hearing a button
 
-A button's message reaches you two ways. If you are waiting, you get it directly; otherwise it goes to
-the chat box, where some hosts make the user send it.
+How a button's message reaches you depends on the host. `popui_show` says which applies.
 
-- **With a shell:** run the `wait` command `popui_show` names as a background command and end your turn.
-- **Without one:** after showing an interface that has buttons, call `popui_wait` and tell the user you are
-  waiting on the button. If it returns `no button pressed`, stop waiting and say so.
+- **Claude Code:** the press arrives as a message that starts your next turn. End your turn; do not wait.
+- **A shell but no such message:** run the `wait` command `popui_show` names as a background command.
+- **A chat host:** call `popui_wait` after showing an interface that has buttons, and tell the user you are
+  waiting. If it returns `no button pressed`, stop waiting and say so.
 
 ## In a host that draws no panel
 

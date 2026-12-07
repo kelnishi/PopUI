@@ -73,21 +73,24 @@ Build first: `npm install && npm run build`.
 The server offers its skills over MCP Skills (`skill://popui/SKILL.md`), so a host that supports that
 extension needs no separate skill install. Interfaces are stored in `~/.popui`, or in `POPUI_HOME`.
 
-## Hosts that draw no panel
+## In Claude Code
 
-A terminal or a coding session has nowhere to draw a frame, so PopUI opens the interface in a browser
-window instead: by itself when no view connects within a few seconds of `popui_show`, or at once with
-`window: true`. The window is served from a loopback address with a random token in its path, and it frames
-the same view under the same content security policy.
+A coding session has nowhere to draw a frame, so the interface opens in a window of its own, and a button
+press starts the session's next turn. Nothing is typed into the chat, and no tool call is held open.
 
-A browser window cannot post to the chat, so a button's message waits on the server. The session collects
-it with a background command that `popui_show` names, which exits when a button is pressed:
+- **The window** is a page on a loopback address with a random token in its path, framing the same view
+  under the same content security policy. Chrome, Edge, Brave or Chromium shows it without tabs or an address
+  bar, sized to the interface; any other machine gets a browser tab. `POPUI_BROWSER=default` forces the tab
+  and `POPUI_BROWSER=none` opens nothing (the address is in the tool result).
+- **The press** is carried by a module of the plugin (`hooks/register.ts`). It listens to the server on the
+  window's address and submits the button's message, with the state, as a prompt.
+
+A session with a shell and no such module can wait on a window itself, with a background command that exits
+on a press:
 
 ```sh
 node dist/server.js wait <window address>   # prints {"messages":[…],"revision":…,"state":…}
 ```
-
-`POPUI_BROWSER=none` stops PopUI launching a browser; the address is in the tool result.
 
 ## How it works
 

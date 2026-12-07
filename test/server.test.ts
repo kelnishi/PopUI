@@ -174,7 +174,7 @@ test("offers its skills to hosts that support MCP Skills", async () => {
 
 test("show with window opens a browser address and returns no inline view", async () => {
   const shown = await call("popui_show", { name: "tone", window: true });
-  assert.match(text(shown), /Opened in a browser window/);
+  assert.match(text(shown), /Opened in a window/);
   assert.equal(shown._meta?.popui, undefined, "a host that renders views must not draw it twice");
 
   const url = text(shown).match(/wait (http:\/\/127\.0\.0\.1:\d+\/\S+?)`/)![1]!;

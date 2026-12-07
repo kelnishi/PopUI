@@ -2,12 +2,19 @@
   "name": "popui",
   "version": "0.2.0",
   "description": "Interfaces the model writes at call time, shown inline, with state the user and the model share.",
-  "author": { "name": "Kelvin Nishikawa" },
+  "author": {
+    "name": "Kelvin Nishikawa"
+  },
   "repository": "https://github.com/kelnishi/PopUI",
   "mcpServers": {
     "popui": {
       "command": "node",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/server.js"]
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/dist/server.js"
+      ],
+      "env": {
+        "POPUI_BRIDGE": "mod"
+      }
     }
   }
 }

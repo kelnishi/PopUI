@@ -23,6 +23,11 @@ export interface ServerOptions {
   popout?: Popout;
   /** The shell command that waits on a window's buttons, e.g. `node /path/server.js wait`. */
   waitCommand?: string;
+  /**
+   * True where a plugin module listens for button presses and starts a turn
+   * (Claude Code). Such a host draws no view, so the window opens at once.
+   */
+  bridged?: boolean;
   /** How long a host that declared no MCP Apps support gets to draw the view before a window opens. */
   fallbackMs?: number;
   /** The built view document served at {@link VIEW_URI}. */
@@ -116,13 +121,15 @@ export function createServer(options: ServerOptions): McpServer {
       }
       const popout = options.popout;
       const waitHint = (url: string) =>
-        options.waitCommand
-          ? ` Its buttons do not reach the chat: run \`${options.waitCommand} ${url}\` in the background; it exits with the button's message.`
-          : " Its buttons do not reach the chat; popui_get returns their messages.";
-      if (window && popout) {
+        options.bridged
+          ? ` (${url}) A button press arrives as a message; do not wait for it.`
+          : options.waitCommand
+            ? ` Its buttons do not reach the chat: run \`${options.waitCommand} ${url}\` in the background; it exits with the button's message.`
+            : " Its buttons do not reach the chat; popui_get returns their messages.";
+      if ((window || options.bridged) && popout) {
         const url = await popout.show(name);
         // No `_meta`: a host that does render the view would otherwise draw it twice.
-        return ok(`${text} Opened in a browser window.${waitHint(url)}`);
+        return ok(`${text} Opened in a window.${waitHint(url)}`);
       }
       // Hosts exist that draw the view without declaring the capability, so an
       // undeclared host is given the view and a moment to connect it. A window

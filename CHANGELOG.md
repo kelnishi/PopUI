@@ -26,4 +26,6 @@ PopUI is an MCP Apps server. The Electron companion app is removed.
   edit of `claude_desktop_config.json` it made on first launch.
 - **Windows:** in a host that draws no panel, `popui_show` opens the interface in a browser window served
   from a loopback address. `popui wait <address>` is a background command that exits when a button is pressed.
+- **Claude Code:** a plugin module turns a button press in a window into the session's next turn. The window
+  opens without browser chrome where Chrome, Edge, Brave or Chromium is installed.
 - **Fixed:** an interface name could contain path separators and write outside the interfaces folder.

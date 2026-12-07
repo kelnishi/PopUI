@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import * as fs from "node:fs";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import { Store, slug } from "./store.ts";
@@ -132,11 +133,35 @@ async function readJson(req: http.IncomingMessage): Promise<unknown> {
   return JSON.parse(body || "{}");
 }
 
+/** Browsers that can show a page in a window with no tabs or address bar (`--app`). */
+const APP_BROWSERS: Record<string, string[]> = {
+  darwin: [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  ],
+  win32: [
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  ],
+  linux: ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/microsoft-edge"],
+};
+
+/**
+ * Opens the window. A panel is a small tool beside the session, not a page, so
+ * a browser that can show it without tabs or an address bar is preferred; the
+ * page then fits the window to the interface. Any other machine gets a tab.
+ */
 function openInBrowser(url: string): void {
   // POPUI_BROWSER=none leaves opening to the user, for a machine with no desktop.
   if (process.env.POPUI_BROWSER === "none") return;
-  const [command, args] =
-    process.platform === "darwin"
+  const app =
+    process.env.POPUI_BROWSER !== "default" &&
+    (APP_BROWSERS[process.platform] ?? []).find((file) => fs.existsSync(file));
+  const [command, args] = app
+    ? [app, [`--app=${url}`, "--window-size=440,520"]]
+    : process.platform === "darwin"
       ? ["open", [url]]
       : process.platform === "win32"
         ? ["cmd", ["/c", "start", "", url]]

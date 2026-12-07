@@ -30,6 +30,7 @@ serveStdio(() => createServer({
       store,
       skills,
       popout,
+      bridged: process.env.POPUI_BRIDGE === "mod",
       waitCommand: `node ${JSON.stringify(process.argv[1])} wait`,
       viewHtml,
       version: POPUI_VERSION,
