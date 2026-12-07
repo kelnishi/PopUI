@@ -26,7 +26,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/view/tsconfig.json",
     "test": "npm run build && node --test \"test/*.test.ts\"",
     "check": "npm run typecheck && npm test",
-    "release:plugin": "node scripts/release-plugin.mjs"
+    "release:plugin": "node scripts/release-plugin.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.4.0",
