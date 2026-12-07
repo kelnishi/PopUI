@@ -13162,9 +13162,9 @@ var require_sourcemap_codec_umd = __commonJS({
           if (line.length === 0)
             continue;
           let genColumn = 0;
-          for (let j2 = 0; j2 < line.length; j2++) {
-            const segment = line[j2];
-            if (j2 > 0)
+          for (let j = 0; j < line.length; j++) {
+            const segment = line[j];
+            if (j > 0)
               writer.write(comma);
             genColumn = encodeInteger(writer, segment[0], genColumn);
             if (segment.length === 1)
@@ -13413,8 +13413,8 @@ var require_trace_mapping_umd = __commonJS({
         return mappings.length;
       }
       function isSorted(line) {
-        for (let j2 = 1; j2 < line.length; j2++) {
-          if (line[j2][COLUMN] < line[j2 - 1][COLUMN]) {
+        for (let j = 1; j < line.length; j++) {
+          if (line[j][COLUMN] < line[j - 1][COLUMN]) {
             return false;
           }
         }
@@ -13490,8 +13490,8 @@ var require_trace_mapping_umd = __commonJS({
         const sources = memos.map(buildNullArray);
         for (let i = 0; i < decoded.length; i++) {
           const line = decoded[i];
-          for (let j2 = 0; j2 < line.length; j2++) {
-            const seg = line[j2];
+          for (let j = 0; j < line.length; j++) {
+            const seg = line[j];
             if (seg.length === 1)
               continue;
             const sourceIndex2 = seg[SOURCES_INDEX];
@@ -13585,8 +13585,8 @@ var require_trace_mapping_umd = __commonJS({
           const out = getLine(mappings, lineI);
           const cOffset = i === 0 ? columnOffset : 0;
           const line = decoded[i];
-          for (let j2 = 0; j2 < line.length; j2++) {
-            const seg = line[j2];
+          for (let j = 0; j < line.length; j++) {
+            const seg = line[j];
             const column = cOffset + seg[COLUMN];
             if (lineI === stopLine && column >= stopColumn)
               return;
@@ -13696,8 +13696,8 @@ var require_trace_mapping_umd = __commonJS({
         const { names, resolvedSources } = map2;
         for (let i = 0; i < decoded.length; i++) {
           const line = decoded[i];
-          for (let j2 = 0; j2 < line.length; j2++) {
-            const seg = line[j2];
+          for (let j = 0; j < line.length; j++) {
+            const seg = line[j];
             const generatedLine = i + 1;
             const generatedColumn = seg[0];
             let source = null;
@@ -13933,8 +13933,8 @@ var require_gen_mapping_umd = __commonJS({
         const { _mappings: mappings, _sources: sources, _names: names } = cast(map2);
         for (let i = 0; i < mappings.length; i++) {
           const line = mappings[i];
-          for (let j2 = 0; j2 < line.length; j2++) {
-            const seg = line[j2];
+          for (let j = 0; j < line.length; j++) {
+            const seg = line[j];
             const generated = { line: i + 1, column: seg[COLUMN] };
             let source = void 0;
             let original = void 0;
@@ -15206,8 +15206,8 @@ var require_dist2 = __commonJS({
     var __spreadArrays = exports && exports.__spreadArrays || function() {
       for (var s = 0, i = 0, il = arguments.length; i < il; i++) s += arguments[i].length;
       for (var r = Array(s), k = 0, i = 0; i < il; i++)
-        for (var a = arguments[i], j2 = 0, jl = a.length; j2 < jl; j2++, k++)
-          r[k] = a[j2];
+        for (var a = arguments[i], j = 0, jl = a.length; j < jl; j++, k++)
+          r[k] = a[j];
       return r;
     };
     Object.defineProperty(exports, "__esModule", { value: true });
@@ -53576,8 +53576,8 @@ var require_uniqueItems = /* @__PURE__ */ __commonJSMin(((exports) => {
     schemaType: "boolean",
     $data: true,
     error: {
-      message: ({ params: { i, j: j2 } }) => (0, codegen_1.str)`must NOT have duplicate items (items ## ${j2} and ${i} are identical)`,
-      params: ({ params: { i, j: j2 } }) => (0, codegen_1._)`{i: ${i}, j: ${j2}}`
+      message: ({ params: { i, j } }) => (0, codegen_1.str)`must NOT have duplicate items (items ## ${j} and ${i} are identical)`,
+      params: ({ params: { i, j } }) => (0, codegen_1._)`{i: ${i}, j: ${j}}`
     },
     code(cxt) {
       const { gen, data, $data, schema, parentSchema, schemaCode, it } = cxt;
@@ -53588,18 +53588,18 @@ var require_uniqueItems = /* @__PURE__ */ __commonJSMin(((exports) => {
       cxt.ok(valid);
       function validateUniqueItems() {
         const i = gen.let("i", (0, codegen_1._)`${data}.length`);
-        const j2 = gen.let("j");
+        const j = gen.let("j");
         cxt.setParams({
           i,
-          j: j2
+          j
         });
         gen.assign(valid, true);
-        gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j2));
+        gen.if((0, codegen_1._)`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j));
       }
       function canOptimize() {
         return itemTypes.length > 0 && !itemTypes.some((t) => t === "object" || t === "array");
       }
-      function loopN(i, j2) {
+      function loopN(i, j) {
         const item = gen.name("item");
         const wrongType = (0, dataType_1.checkDataTypes)(itemTypes, item, it.opts.strictNumbers, dataType_1.DataType.Wrong);
         const indices = gen.const("indices", (0, codegen_1._)`{}`);
@@ -53608,16 +53608,16 @@ var require_uniqueItems = /* @__PURE__ */ __commonJSMin(((exports) => {
           gen.if(wrongType, (0, codegen_1._)`continue`);
           if (itemTypes.length > 1) gen.if((0, codegen_1._)`typeof ${item} == "string"`, (0, codegen_1._)`${item} += "_"`);
           gen.if((0, codegen_1._)`typeof ${indices}[${item}] == "number"`, () => {
-            gen.assign(j2, (0, codegen_1._)`${indices}[${item}]`);
+            gen.assign(j, (0, codegen_1._)`${indices}[${item}]`);
             cxt.error();
             gen.assign(valid, false).break();
           }).code((0, codegen_1._)`${indices}[${item}] = ${i}`);
         });
       }
-      function loopN2(i, j2) {
+      function loopN2(i, j) {
         const eql = (0, util_1.useFunc)(gen, equal_1.default);
         const outer = gen.name("outer");
-        gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j2} = ${i}; ${j2}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j2}])`, () => {
+        gen.label(outer).for((0, codegen_1._)`;${i}--;`, () => gen.for((0, codegen_1._)`${j} = ${i}; ${j}--;`, () => gen.if((0, codegen_1._)`${eql}(${data}[${i}], ${data}[${j}])`, () => {
           cxt.error();
           gen.assign(valid, false).break(outer);
         })));
@@ -60329,12 +60329,6 @@ function slug(name) {
 }
 var Store = class {
   dir;
-  /**
-   * Set once a view inside the host has called popui_sync: proof that the host
-   * draws views. It lives here, not in a server instance, because the transport
-   * may build a new server for every request.
-   */
-  hostViewSeen = false;
   entries = /* @__PURE__ */ new Map();
   waiters = /* @__PURE__ */ new Map();
   views = /* @__PURE__ */ new Map();
@@ -60805,24 +60799,6 @@ async function waitForButton(url2, timeoutS = 1800) {
 // node_modules/@modelcontextprotocol/server/dist/index.mjs
 var DEFAULT_MAX_REQUEST_BODY_SIZE = 4 * 1024 * 1024;
 
-// node_modules/@modelcontextprotocol/ext-apps/dist/src/server/index.js
-var D = "ui/resourceUri";
-var L = "text/html;profile=mcp-app";
-function j(B, Q, F, V) {
-  let q = F._meta, J = q.ui, Z = q[D], $ = q;
-  if (J?.resourceUri && !Z) $ = { ...q, [D]: J.resourceUri };
-  else if (Z && !J?.resourceUri) $ = { ...q, ui: { ...J, resourceUri: Z } };
-  return B.registerTool(Q, { ...F, _meta: $ }, V);
-}
-function G(B, Q, F, V, q) {
-  return B.registerResource(Q, F, { mimeType: L, ...V }, q);
-}
-var W = "io.modelcontextprotocol/ui";
-function H(B) {
-  if (!B) return;
-  return B.extensions?.[W];
-}
-
 // src/server/panel.ts
 var panelSchema = external_exports.object({
   title: external_exports.string().optional(),
@@ -60850,30 +60826,10 @@ export default function PanelInterface() {
 }
 
 // src/server/server.ts
-var VIEW_URI = "ui://popui/view.html";
 function createServer2(options) {
   const store2 = options.store ?? new Store();
   const server = new McpServer({ name: "popui", version: options.version ?? "0.0.0" });
   options.skills?.attach(server);
-  const hostRendersApps = () => H(server.server.getClientCapabilities())?.mimeTypes?.includes(
-    L
-  ) ?? false;
-  G(
-    server,
-    "PopUI view",
-    VIEW_URI,
-    { description: "The frame that renders a PopUI interface." },
-    async () => ({
-      contents: [
-        {
-          uri: VIEW_URI,
-          mimeType: L,
-          text: options.viewHtml,
-          _meta: { ui: { prefersBorder: true } }
-        }
-      ]
-    })
-  );
   server.registerTool(
     "popui_save",
     {
@@ -60894,27 +60850,24 @@ function createServer2(options) {
       return ok(`Saved "${name}".${verdict === null ? " It renders." : " Not rendered yet."}`);
     }
   );
-  j(
-    server,
+  server.registerTool(
     "popui_show",
     {
       title: "Show interface",
-      description: "Show an interactive interface inline, sharing its state with the user. Pass `panel` to build a control panel from a spec, or only `name` to show a saved interface. Usage: popui skill.",
+      description: "Show an interactive interface in a window, sharing its state with the user. Pass `panel` to build a control panel from a spec, or only `name` to show a saved interface. Usage: popui skill.",
       inputSchema: external_exports.object({
         name: external_exports.string(),
         panel: panelSchema.optional(),
         state: external_exports.unknown().optional().describe("Initial state override."),
-        window: external_exports.boolean().optional().describe("Open in a browser window instead of inline."),
         close: external_exports.boolean().optional().describe("Close its window instead of showing.")
-      }),
-      _meta: { ui: { resourceUri: VIEW_URI } }
+      })
     },
-    async ({ name: rawName, panel, state, window, close }) => {
+    async ({ name: rawName, panel, state, close }) => {
       const name = slug(rawName);
       if (!name) return failure2("name must contain a letter or digit.");
       if (close) {
         return ok(
-          options.popout?.closeWindow(name) ? `Closed "${name}".` : `"${name}" has no window open; an inline panel stays in the chat.`
+          options.popout?.closeWindow(name) ? `Closed "${name}".` : `"${name}" has no window open.`
         );
       }
       if (panel) {
@@ -60932,24 +60885,11 @@ function createServer2(options) {
       if (state === void 0 && entry.state !== void 0) {
         text += ` State: ${JSON.stringify(entry.state)}`;
       }
-      const popout2 = options.popout;
-      const waitHint = (url2) => options.bridged ? ` (${url2}) A button press arrives as a message; do not wait for it.` : options.waitCommand ? ` Its buttons do not reach the chat: run \`${options.waitCommand} ${url2}\` in the background; it exits with the button's message.` : " Its buttons do not reach the chat; popui_get returns their messages.";
-      if ((window || options.bridged) && popout2) {
-        const url2 = await popout2.show(name);
-        return ok(`${text} Opened in a window.${waitHint(url2)}`);
-      }
-      if (popout2 && !hostRendersApps() && !store2.hostViewSeen) {
-        const url2 = await popout2.url(name);
-        setTimeout(() => {
-          if (!store2.hostViewSeen) void popout2.show(name);
-        }, options.fallbackMs ?? 4e3).unref();
-        text += ` If the host draws no panel, it opens in a browser window.${waitHint(url2)}`;
-      }
-      return {
-        content: [{ type: "text", text }],
-        // `_meta` reaches the view and stays out of the model's context.
-        _meta: { popui: payload(entry, true) }
-      };
+      if (!options.popout) return ok(text);
+      const url2 = await options.popout.show(name);
+      return ok(
+        options.bridged ? `${text} (${url2}) A button press arrives as a message; do not wait for it.` : options.waitCommand ? `${text} A button press does not reach you by itself: run \`${options.waitCommand} ${url2}\` in the background; it exits with the button's message.` : `${text} (${url2}) popui_get returns button presses.`
+      );
     }
   );
   server.registerTool(
@@ -61011,54 +60951,6 @@ function createServer2(options) {
       );
     }
   );
-  j(
-    server,
-    "popui_sync",
-    {
-      description: "Internal: keeps a PopUI view and the server's copy of its state in step.",
-      inputSchema: external_exports.object({
-        name: external_exports.string(),
-        instance: external_exports.string(),
-        build: external_exports.string().optional(),
-        revision: external_exports.number().optional(),
-        push: external_exports.boolean().optional(),
-        state: external_exports.unknown().optional(),
-        error: external_exports.string().nullable().optional(),
-        wait: external_exports.boolean().optional(),
-        message: external_exports.string().optional()
-      }),
-      _meta: { ui: { resourceUri: VIEW_URI, visibility: ["app"] } }
-    },
-    async (args) => {
-      store2.hostViewSeen = true;
-      const reply = await sync(store2, args);
-      if (!reply) return failure2(notFound(slug(args.name), store2));
-      return { content: [{ type: "text", text: "ok" }], structuredContent: reply };
-    }
-  );
-  server.registerTool(
-    "popui_wait",
-    {
-      title: "Wait for a button",
-      description: "Wait for the user to press a button in an interface; returns its message and the state. With a shell, use the background command popui_show names instead.",
-      inputSchema: external_exports.object({
-        name: external_exports.string(),
-        timeout_s: external_exports.number().min(1).max(600).optional().describe("Default 90.")
-      }),
-      annotations: { readOnlyHint: true }
-    },
-    async ({ name: rawName, timeout_s }) => {
-      const name = slug(rawName);
-      if (!store2.get(name)) return failure2(notFound(name, store2));
-      const messages = await store2.takeMessages(name, (timeout_s ?? 90) * 1e3);
-      const entry = store2.get(name);
-      const report = { revision: entry.revision };
-      if (messages.length) report.messages = messages;
-      else report.note = "no button pressed";
-      if (entry.state !== void 0) report.state = entry.state;
-      return ok(JSON.stringify(report));
-    }
-  );
   return server;
 }
 function coerceState(state) {
@@ -61104,7 +60996,6 @@ serveStdio(() => createServer2({
   popout,
   bridged: process.env.POPUI_BRIDGE === "mod",
   waitCommand: `node ${JSON.stringify(process.argv[1])} wait`,
-  viewHtml,
   version: "0.2.0"
 }), {
   onerror: (error62) => console.error("[popui]", error62.message)

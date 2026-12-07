@@ -18,7 +18,7 @@ async function post(route: string, body: unknown): Promise<any> {
 
 const iframe = document.getElementById("view") as HTMLIFrameElement;
 const status = document.getElementById("status")!;
-// No allow-same-origin: the view gets an opaque origin, as it does in a chat host.
+// No allow-same-origin: the view gets an opaque origin, so it cannot read this page.
 iframe.setAttribute("sandbox", "allow-scripts");
 iframe.src = `${base}/view`;
 

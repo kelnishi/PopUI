@@ -1,7 +1,7 @@
 {
   "name": "popui",
   "version": "0.2.0",
-  "description": "Interfaces Claude writes mid-session, with state you both edit. Built for Claude Code; also renders inline in MCP Apps hosts.",
+  "description": "A Claude Code plugin: interfaces Claude writes mid-session, shown in a window, with state you both edit.",
   "author": {
     "name": "Kelvin Nishikawa",
     "email": "kelnishiplays@gmail.com"
@@ -26,8 +26,6 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/view/tsconfig.json",
     "test": "npm run build && node --test \"test/*.test.ts\"",
     "check": "npm run typecheck && npm test",
-    "dev:host": "npm run build && node scripts/dev-host.mjs",
-    "pack:mcpb": "npm run build && node scripts/pack-mcpb.mjs",
     "release:plugin": "node scripts/release-plugin.mjs"
   },
   "devDependencies": {

@@ -8,8 +8,6 @@ import { after, before, test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
-const UI = "io.modelcontextprotocol/ui";
-const MIME = "text/html;profile=mcp-app";
 const COUNTER = `import { useSharedState } from "popui";
 export default function Counter() {
   const [state, setState] = useSharedState({ count: 0 });
@@ -19,15 +17,22 @@ export default function Counter() {
 let client: Client;
 
 const text = (result: any): string => result.content.map((block: any) => block.text).join("\n");
-const call = (name: string, args: Record<string, unknown> = {}): Promise<any> =>
-  client.callTool({ name, arguments: args });
+let windowBase = "";
+const call = async (name: string, args: Record<string, unknown> = {}): Promise<any> => {
+  // The view's side of a sync travels over the window's own address.
+  if (name === "popui_sync") {
+    const response = await fetch(`${windowBase}/sync`, { method: "POST", body: JSON.stringify(args) });
+    return { structuredContent: await response.json() };
+  }
+  const result: any = await client.callTool({ name, arguments: args });
+  const address = /http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}/.exec(text(result));
+  if (address) windowBase = address[0];
+  return result;
+};
 
 before(async () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "popui-test-"));
-  client = new Client(
-    { name: "test-host", version: "0" },
-    { capabilities: { extensions: { [UI]: { mimeTypes: [MIME] } } } },
-  );
+  client = new Client({ name: "test-host", version: "0" });
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
@@ -40,28 +45,14 @@ before(async () => {
 
 after(() => client.close());
 
-test("lists the tools, with the view attached to show and sync hidden from the model", async () => {
+test("lists four tools", async () => {
   const { tools } = await client.listTools();
-  const byName = new Map(tools.map((tool) => [tool.name, tool]));
-  assert.deepEqual([...byName.keys()].sort(), [
+  assert.deepEqual(tools.map((tool) => tool.name).sort(), [
     "popui_get",
     "popui_save",
     "popui_set",
     "popui_show",
-    "popui_sync",
-    "popui_wait",
   ]);
-  const ui = (name: string) => (byName.get(name)?._meta as any)?.ui;
-  assert.equal(ui("popui_show").resourceUri, "ui://popui/view.html");
-  assert.deepEqual(ui("popui_sync").visibility, ["app"]);
-  assert.equal(ui("popui_save"), undefined);
-});
-
-test("serves the view as an MCP App document", async () => {
-  const { contents } = await client.readResource({ uri: "ui://popui/view.html" });
-  const view = contents[0] as any;
-  assert.equal(view.mimeType, MIME);
-  assert.match(view.text, /id="popui-root"/);
 });
 
 test("save reports a compile error and stores nothing", async () => {
@@ -81,9 +72,10 @@ test("save, show, then state moves both ways", async () => {
   assert.match(text(await call("popui_save", { name: "counter", tsx: COUNTER })), /Saved "counter"/);
 
   const shown = await call("popui_show", { name: "counter" });
-  assert.equal(text(shown), 'Showing "counter" (revision 1).');
+  assert.match(text(shown), /^Showing "counter" \(revision 1\)\./);
   assert.doesNotMatch(text(shown), /createElement/, "compiled code stays out of the model's text");
-  const payload = shown._meta.popui;
+  // A view that has just opened asks for the component by name.
+  const payload = (await call("popui_sync", { name: "counter", instance: "view-1" })).structuredContent;
   assert.match(payload.code, /createElement/);
   assert.equal(payload.hasState, false);
 
@@ -109,7 +101,7 @@ test("save, show, then state moves both ways", async () => {
 });
 
 test("a view holding an old build is sent the new one, and its push is dropped", async () => {
-  const before = (await call("popui_show", { name: "counter" }))._meta.popui;
+  const before = (await call("popui_sync", { name: "counter", instance: "view-1" })).structuredContent;
   await call("popui_save", { name: "counter", tsx: COUNTER.replace("count: 0", "count: 100") });
 
   const reply = (
@@ -128,7 +120,7 @@ test("a view holding an old build is sent the new one, and its push is dropped",
 });
 
 test("a render error reaches popui_get and clears on the next good render", async () => {
-  const build = (await call("popui_show", { name: "counter" }))._meta.popui.build;
+  const { build } = (await call("popui_sync", { name: "counter", instance: "view-1" })).structuredContent;
   const base = { name: "counter", instance: "view-1", build };
   await call("popui_sync", { ...base, error: "TypeError: x is undefined" });
   assert.match(JSON.parse(text(await call("popui_get", { name: "counter" }))).renderError, /TypeError/);
@@ -161,8 +153,9 @@ test("a panel spec is shown without a component being written", async () => {
       actions: [{ label: "Apply", message: "Apply the tone." }],
     },
   });
-  assert.equal(text(shown), 'Showing "tone" (revision 1).');
-  assert.match(shown._meta.popui.code, /Panel/);
+  assert.match(text(shown), /^Showing "tone" \(revision 1\)\./);
+  const view = (await call("popui_sync", { name: "tone", instance: "view-2" })).structuredContent;
+  assert.match(view.code, /Panel/);
   assert.deepEqual(JSON.parse(text(await call("popui_get"))), ["counter", "tone"]);
 });
 
@@ -172,10 +165,8 @@ test("offers its skills to hosts that support MCP Skills", async () => {
   assert.deepEqual(uris.sort(), ["skill://popui-component/SKILL.md", "skill://popui/SKILL.md"]);
 });
 
-test("show with window opens a browser address and returns no inline view", async () => {
-  const shown = await call("popui_show", { name: "tone", window: true });
-  assert.match(text(shown), /Opened in a window/);
-  assert.equal(shown._meta?.popui, undefined, "a host that renders views must not draw it twice");
+test("show names a window address, and a press there ends the background wait command", async () => {
+  const shown = await call("popui_show", { name: "tone" });
 
   const url = text(shown).match(/wait (http:\/\/127\.0\.0\.1:\d+\/\S+?)`/)![1]!;
   assert.match(await (await fetch(url)).text(), /id="view"/);
@@ -195,14 +186,10 @@ test("show with window opens a browser address and returns no inline view", asyn
   assert.deepEqual(JSON.parse(out).messages, ["Apply the tone."]);
 });
 
-test("a button pressed in a view ends popui_wait, and an uncollected press waits for popui_get", async () => {
-  const waiting = call("popui_wait", { name: "tone", timeout_s: 5 });
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  await call("popui_sync", { name: "tone", instance: "v9", message: "Apply the tone." });
-  assert.deepEqual(JSON.parse(text(await waiting)).messages, ["Apply the tone."]);
-
+test("a press nobody waited for is returned by popui_get, once", async () => {
   await call("popui_sync", { name: "tone", instance: "v9", message: "Later." });
   assert.deepEqual(JSON.parse(text(await call("popui_get", { name: "tone" }))).messages, ["Later."]);
+  assert.equal(JSON.parse(text(await call("popui_get", { name: "tone" }))).messages, undefined);
 });
 
 test("a changed panel spec keeps the values of its fields, and delete removes the interface", async () => {

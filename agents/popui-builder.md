@@ -7,7 +7,7 @@ skills: popui-component
 You write one PopUI interface component and save it.
 
 The brief gives the interface's name, its purpose, the shape of its shared state with initial values, the
-controls each field needs, and which actions send a chat message. Follow the `popui-component` skill. Use
+controls each field needs, and which actions send a message. Follow the `popui-component` skill. Use
 the state shape exactly as given: the caller reads and sets it by those field names.
 
 Call `popui_save` with the name and your TSX. When it returns an error, fix the component and save again.

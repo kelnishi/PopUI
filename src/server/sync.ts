@@ -32,8 +32,8 @@ export function payload(entry: Entry, withCode: boolean): Record<string, unknown
 
 /**
  * One exchange between a view and the store: the view reports what it has (its
- * state, a render error) and waits for what it lacks. Views in a host reach it
- * through the popui_sync tool, views in a pop-out window over HTTP.
+ * state, a render error) and waits for what it lacks. A window's
+ * view reaches it over HTTP (`POST /sync`).
  */
 export async function sync(
   store: Store,
