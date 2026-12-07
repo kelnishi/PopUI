@@ -13,7 +13,7 @@ session working on the code needs beyond it.
   untested. `scripts/dev-host.mjs` is the stand-in host, checked in Chromium and WebKit.
 - **A host's declared capability is not evidence.** Claude Desktop draws views without declaring
   `io.modelcontextprotocol/ui`, and the desktop app's Code tab draws none. `popui_show` therefore decides
-  by whether a view calls `popui_sync` (`sawHostView` in `src/server/server.ts`), and opens a browser
+  by whether a view calls `popui_sync` (`Store.hostViewSeen`), and opens a browser
   window (`src/server/popout.ts`) when none does.
 - **No native app, by decision.** Nothing here is signed or notarized. A request for a window outside the
   chat is answered by the host's `fullscreen` and `pip` display modes, which the view does not yet request.
@@ -28,6 +28,8 @@ session working on the code needs beyond it.
   serve. `test/server.test.ts` pins that compiled code stays out of the text the model reads.
 - **The view cannot use `eval` or `new Function`.** `scripts/build.mjs` warns when the view bundle contains
   either. Components run by inline script injection (`evaluate` in `src/view/main.tsx`).
+- **A server instance holds no state.** `serveStdio` may call the `createServer` factory once per request
+  (Claude Desktop does), so anything that must outlive a request lives in `Store` or `Popout`.
 - **A server cannot call a view.** Anything the model does to an open view goes through `Store.wait`.
 - **Skills are read by two loaders:** Claude Code's plugin loader and the SDK's MCP Skills catalog. Keep
   frontmatter to `name` and `description`, with `name` equal to the folder.

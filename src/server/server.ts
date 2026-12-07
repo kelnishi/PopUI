@@ -36,8 +36,6 @@ export function createServer(options: ServerOptions): McpServer {
 
   options.skills?.attach(server);
 
-  /** Set once a view in the host has called popui_sync: proof that the host draws views. */
-  let sawHostView = false;
   const hostRendersApps = () =>
     getUiCapability(server.server.getClientCapabilities())?.mimeTypes?.includes(
       RESOURCE_MIME_TYPE,
@@ -129,10 +127,10 @@ export function createServer(options: ServerOptions): McpServer {
       // Hosts exist that draw the view without declaring the capability, so an
       // undeclared host is given the view and a moment to connect it. A window
       // opens only if no view has called back by then.
-      if (popout && !hostRendersApps() && !sawHostView) {
+      if (popout && !hostRendersApps() && !store.hostViewSeen) {
         const url = await popout.url(name);
         setTimeout(() => {
-          if (!sawHostView) void popout.show(name);
+          if (!store.hostViewSeen) void popout.show(name);
         }, options.fallbackMs ?? 4000).unref();
         text += ` If the host draws no panel, it opens in a browser window.${waitHint(url)}`;
       }
@@ -225,7 +223,7 @@ export function createServer(options: ServerOptions): McpServer {
       _meta: { ui: { resourceUri: VIEW_URI, visibility: ["app"] } },
     },
     async (args): Promise<CallToolResult> => {
-      sawHostView = true;
+      store.hostViewSeen = true;
       const reply = await sync(store, args);
       if (!reply) return failure(notFound(slug(args.name), store));
       return { content: [{ type: "text", text: "ok" }], structuredContent: reply };

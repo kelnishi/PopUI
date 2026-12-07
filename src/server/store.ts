@@ -46,6 +46,12 @@ type Waiter = () => void;
 
 export class Store {
   readonly dir: string;
+  /**
+   * Set once a view inside the host has called popui_sync: proof that the host
+   * draws views. It lives here, not in a server instance, because the transport
+   * may build a new server for every request.
+   */
+  hostViewSeen = false;
   private entries = new Map<string, Entry>();
   private waiters = new Map<string, Set<Waiter>>();
   private views = new Map<string, Map<string, number>>();
