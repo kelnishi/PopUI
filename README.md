@@ -9,6 +9,18 @@ one **state** behind it that the user edits by hand and Claude edits through too
 PopUI is a **Claude Code** plugin. The interface opens in a window beside the session, and pressing one of
 its buttons starts the session's next turn.
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/microwave-dark.png">
+  <img src="docs/images/microwave-light.png" alt="A component: a microwave control panel with a countdown, selects, a keypad and Start" width="248">
+</picture>
+&nbsp;&nbsp;
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/charactersheet-dark.png">
+  <img src="docs/images/charactersheet-light.png" alt="A component: a character sheet with selects, ability sliders and a colour field" width="312">
+</picture>
+</p>
+
 ## Install
 
 ```sh
@@ -69,6 +81,13 @@ Ask for an interface in plain words. Claude chooses how to make it.
 Field types are `slider`, `number`, `toggle`, `select`, `text` and `color`. The state of this panel is
 `{ "hue": 210, "mode": "warm", "locked": false }`. `examples/` holds two written components.
 
+That spec with a `color` field added, as its window shows it:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
+  <img src="docs/images/panel-light.png" alt="The Tone panel: a hue slider, a mode select, a locked toggle, an accent colour and an Apply button" width="400">
+</picture>
+
 ## Tools
 
 | Tool | Does |
@@ -104,6 +123,32 @@ An interface is only worth showing if it is cheaper than the typing it replaces,
 A stdio server holds each interface's compiled component and state. One page, the **view**, contains React,
 Tailwind and lucide icons; it receives the component a call names and runs it.
 
+```mermaid
+flowchart LR
+  subgraph session["Claude Code session"]
+    model["Claude"]
+    module["plugin module<br/>hooks/register.ts"]
+  end
+  subgraph server["PopUI server (stdio)"]
+    tools["popui_show · save · get · set"]
+    store[("store<br/>~/.popui")]
+    http["loopback HTTP<br/>127.0.0.1/&lt;token&gt;"]
+  end
+  subgraph window["Window"]
+    host["host page"]
+    view["view (sandboxed frame)<br/>React · Tailwind · component"]
+  end
+  model -- "tool calls" --> tools
+  tools <--> store
+  store <--> http
+  http -- "component, state" --> host
+  host <--> view
+  view -- "edits, presses" --> host
+  host -- "POST /sync" --> http
+  http -- "press" --> module
+  module -- "prompt" --> model
+```
+
 - **Components compile on the server.** The view's content security policy forbids `eval`, so the server
   turns TSX into plain JavaScript and the view runs it as an inline script, which the policy allows.
 - **The view polls for the model's edits.** A page can call its server and not the reverse, so the view
@@ -116,6 +161,31 @@ Tailwind and lucide icons; it receives the component a call names and runs it.
   address and submits the button's message, with the state, as a prompt.
 - **A component never runs in the server.** The render check uses a headless browser, in the same sandboxed
   frame a user's view gets.
+
+A press, from the button to Claude's next turn:
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant View as Window
+  participant Server as PopUI server
+  participant Module as Plugin module
+  participant Claude
+  Claude->>Server: popui_show
+  Server-->>View: opens the window
+  Server-->>Claude: shown, with the window's address
+  Note over Claude: turn ends
+  Module->>Server: waits on the address
+  User->>View: edits fields
+  View->>Server: state
+  User->>View: presses Apply
+  View->>Server: message and state
+  Server-->>Module: press
+  Module->>Claude: prompt (message, state)
+  Note over Claude: next turn starts
+  Claude->>Server: popui_set
+  Server-->>View: updates in place
+```
 
 A session started without the plugin's module can wait on a window with a background command that exits on a
 press:
@@ -131,6 +201,7 @@ npm install
 npm run check            # type-check, build, test
 claude --plugin-dir .    # a session with the plugin loaded from this checkout
 npm run release:plugin   # commit HEAD plus its built dist/ to the `plugin` branch
+npm run screenshots      # re-render docs/images/ from the built view
 ```
 
 `main` carries source only; `dist/` is ignored. The marketplace entry installs from the **`plugin`** branch,
