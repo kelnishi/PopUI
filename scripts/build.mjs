@@ -32,6 +32,25 @@ const template = fs.readFileSync(path.join(root, "src/view/view.html"), "utf8");
 const html = template.replace("/*POPUI_BUNDLE*/", () => script);
 fs.writeFileSync(path.join(dist, "view.html"), html);
 
+// The page behind a pop-out window, built the same way.
+const host = await build({
+  entryPoints: [path.join(root, "src/popout/host.ts")],
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
+  write: false,
+  legalComments: "none",
+});
+const hostScript = host.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+fs.writeFileSync(
+  path.join(dist, "popout.html"),
+  fs
+    .readFileSync(path.join(root, "src/popout/host.html"), "utf8")
+    .replace("/*POPUI_BUNDLE*/", () => hostScript),
+);
+
 await build({
   entryPoints: [path.join(root, "src/server/main.ts")],
   bundle: true,

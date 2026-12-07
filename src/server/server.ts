@@ -9,17 +9,22 @@ import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
 import { compile } from "./compile.ts";
 import { panelSchema, panelSource } from "./panel.ts";
-import { MODEL, Store, slug, type Entry } from "./store.ts";
+import type { Popout } from "./popout.ts";
+import { MODEL, Store, slug } from "./store.ts";
+import { payload, sync } from "./sync.ts";
 
 export const VIEW_URI = "ui://popui/view.html";
-
-/** How long a view's sync call is held open waiting for a change. */
-const SYNC_HOLD_MS = 25_000;
 
 export interface ServerOptions {
   store?: Store;
   /** The skills the server offers to hosts that support MCP Skills. */
   skills?: SkillCatalog;
+  /** Shows interfaces in a browser window where the host cannot render them. */
+  popout?: Popout;
+  /** The shell command that waits on a window's buttons, e.g. `node /path/server.js wait`. */
+  waitCommand?: string;
+  /** How long a host that declared no MCP Apps support gets to draw the view before a window opens. */
+  fallbackMs?: number;
   /** The built view document served at {@link VIEW_URI}. */
   viewHtml: string;
   version?: string;
@@ -31,6 +36,8 @@ export function createServer(options: ServerOptions): McpServer {
 
   options.skills?.attach(server);
 
+  /** Set once a view in the host has called popui_sync: proof that the host draws views. */
+  let sawHostView = false;
   const hostRendersApps = () =>
     getUiCapability(server.server.getClientCapabilities())?.mimeTypes?.includes(
       RESOURCE_MIME_TYPE,
@@ -85,10 +92,11 @@ export function createServer(options: ServerOptions): McpServer {
         name: z.string(),
         panel: panelSchema.optional(),
         state: z.unknown().optional().describe("Initial state override."),
+        window: z.boolean().optional().describe("Open in a browser window instead of inline."),
       }),
       _meta: { ui: { resourceUri: VIEW_URI } },
     },
-    async ({ name: rawName, panel, state }): Promise<CallToolResult> => {
+    async ({ name: rawName, panel, state, window }): Promise<CallToolResult> => {
       const name = slug(rawName);
       if (!name) return failure("name must contain a letter or digit.");
       if (panel) {
@@ -105,9 +113,28 @@ export function createServer(options: ServerOptions): McpServer {
 
       // The model is told a state only when it did not just supply it.
       let text = `Showing "${name}".`;
-      if (!hostRendersApps()) text += " This host does not render MCP Apps; the user cannot see it.";
-      else if (state === undefined && entry.state !== undefined) {
+      if (state === undefined && entry.state !== undefined) {
         text += ` State: ${JSON.stringify(entry.state)}`;
+      }
+      const popout = options.popout;
+      const waitHint = (url: string) =>
+        options.waitCommand
+          ? ` Its buttons do not reach the chat: run \`${options.waitCommand} ${url}\` in the background; it exits with the button's message.`
+          : " Its buttons do not reach the chat; popui_get returns their messages.";
+      if (window && popout) {
+        const url = await popout.show(name);
+        // No `_meta`: a host that does render the view would otherwise draw it twice.
+        return ok(`${text} Opened in a browser window.${waitHint(url)}`);
+      }
+      // Hosts exist that draw the view without declaring the capability, so an
+      // undeclared host is given the view and a moment to connect it. A window
+      // opens only if no view has called back by then.
+      if (popout && !hostRendersApps() && !sawHostView) {
+        const url = await popout.url(name);
+        setTimeout(() => {
+          if (!sawHostView) void popout.show(name);
+        }, options.fallbackMs ?? 4000).unref();
+        text += ` If the host draws no panel, it opens in a browser window.${waitHint(url)}`;
       }
       return {
         content: [{ type: "text", text }],
@@ -132,8 +159,10 @@ export function createServer(options: ServerOptions): McpServer {
       const name = slug(rawName);
       const entry = store.get(name);
       if (!entry) return failure(notFound(name, store));
-      if (since === entry.revision && !entry.error) return ok("unchanged");
+      const messages = await store.takeMessages(name);
+      if (since === entry.revision && !entry.error && !messages.length) return ok("unchanged");
       const report: Record<string, unknown> = { revision: entry.revision };
+      if (messages.length) report.messages = messages;
       if (entry.state !== undefined) report.state = entry.state;
       else report.note = "not rendered yet";
       if (entry.error) report.renderError = entry.error;
@@ -196,45 +225,14 @@ export function createServer(options: ServerOptions): McpServer {
       _meta: { ui: { resourceUri: VIEW_URI, visibility: ["app"] } },
     },
     async (args): Promise<CallToolResult> => {
-      const name = slug(args.name);
-      let entry = store.get(name);
-      if (!entry) return failure(notFound(name, store));
-      store.touch(name, args.instance);
-
-      if (args.error !== undefined) store.setError(name, args.error);
-      // A push from a view holding an older component describes a state the
-      // current component may not accept, so it is dropped.
-      if (args.push && args.build === entry.build) {
-        entry = store.setState(name, args.state, args.instance) ?? entry;
-      } else if (args.wait) {
-        entry =
-          (await store.wait(name, { build: args.build, revision: args.revision }, SYNC_HOLD_MS)) ??
-          entry;
-        store.touch(name, args.instance);
-      }
-
-      return {
-        content: [{ type: "text", text: "ok" }],
-        structuredContent: payload(entry, entry.build !== args.build),
-      };
+      sawHostView = true;
+      const reply = await sync(store, args);
+      if (!reply) return failure(notFound(slug(args.name), store));
+      return { content: [{ type: "text", text: "ok" }], structuredContent: reply };
     },
   );
 
   return server;
-}
-
-/** What a view needs to render an entry. The code is sent only when the view lacks it. */
-function payload(entry: Entry, withCode: boolean): Record<string, unknown> {
-  const out: Record<string, unknown> = {
-    name: entry.name,
-    build: entry.build,
-    revision: entry.revision,
-    writer: entry.writer,
-    hasState: entry.state !== undefined,
-  };
-  if (entry.state !== undefined) out.state = entry.state;
-  if (withCode) out.code = entry.code;
-  return out;
 }
 
 /** Accepts a state that arrives as a JSON string, which models sometimes send. */

@@ -18,7 +18,8 @@ during the conversation, for the question at hand:
 - **The model makes the interface.** A control panel is a short spec; anything else is a React component.
 - **State is shared.** The user's edits reach the model, and the model's edits appear in the view the user
   is looking at, without a new frame.
-- **The interface can speak.** A Confirm button posts a chat message as the user.
+- **The interface can speak.** A Confirm button puts a message in the chat as the user; some hosts ask
+  the user to send it.
 - **Interfaces persist.** Each is saved by name with its last state, and shows again in a later session.
 
 ## Tools
@@ -71,8 +72,21 @@ Build first: `npm install && npm run build`.
 The server offers its skills over MCP Skills (`skill://popui/SKILL.md`), so a host that supports that
 extension needs no separate skill install. Interfaces are stored in `~/.popui`, or in `POPUI_HOME`.
 
-A host that does not render MCP Apps, such as a terminal, can save and edit interfaces but cannot show
-them; `popui_show` says so.
+## Hosts that draw no panel
+
+A terminal or a coding session has nowhere to draw a frame, so PopUI opens the interface in a browser
+window instead: by itself when no view connects within a few seconds of `popui_show`, or at once with
+`window: true`. The window is served from a loopback address with a random token in its path, and it frames
+the same view under the same content security policy.
+
+A browser window cannot post to the chat, so a button's message waits on the server. The session collects
+it with a background command that `popui_show` names, which exits when a button is pressed:
+
+```sh
+node dist/server.js wait <window address>   # prints {"messages":[…],"revision":…,"state":…}
+```
+
+`POPUI_BROWSER=none` stops PopUI launching a browser; the address is in the tool result.
 
 ## How it works
 

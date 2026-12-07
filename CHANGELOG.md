@@ -24,4 +24,6 @@ PopUI is an MCP Apps server. The Electron companion app is removed.
   `popui-component`, served over MCP Skills and shipped as a Claude Code plugin with a `popui-builder` agent.
 - **Packaging:** an MCP Bundle (`npm run pack:mcpb`) replaces the signed and notarized macOS app, and the
   edit of `claude_desktop_config.json` it made on first launch.
+- **Windows:** in a host that draws no panel, `popui_show` opens the interface in a browser window served
+  from a loopback address. `popui wait <address>` is a background command that exits when a button is pressed.
 - **Fixed:** an interface name could contain path separators and write outside the interfaces folder.

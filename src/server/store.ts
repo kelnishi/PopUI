@@ -49,6 +49,8 @@ export class Store {
   private entries = new Map<string, Entry>();
   private waiters = new Map<string, Set<Waiter>>();
   private views = new Map<string, Map<string, number>>();
+  private messages = new Map<string, string[]>();
+  private messageWaiters = new Map<string, Set<Waiter>>();
 
   constructor(home: string = defaultHome()) {
     this.dir = path.join(home, "interfaces");
@@ -183,6 +185,35 @@ export class Store {
       };
       const timer = setTimeout(done, timeoutMs);
       timer.unref?.();
+      set.add(done);
+    });
+  }
+
+  /**
+   * Queues a message a pop-out window's interface sent. A window has no chat
+   * to post into, so the session collects these with takeMessages.
+   */
+  postMessage(name: string, text: string): void {
+    let queue = this.messages.get(name);
+    if (!queue) this.messages.set(name, (queue = []));
+    queue.push(text);
+    for (const waiter of [...(this.messageWaiters.get(name) ?? [])]) waiter();
+  }
+
+  /** Removes and returns the queued messages, waiting up to `timeoutMs` for the first. */
+  takeMessages(name: string, timeoutMs = 0): Promise<string[]> {
+    const take = () => this.messages.get(name)?.splice(0) ?? [];
+    if (timeoutMs <= 0 || this.messages.get(name)?.length) return Promise.resolve(take());
+    return new Promise((resolve) => {
+      let waiters = this.messageWaiters.get(name);
+      if (!waiters) this.messageWaiters.set(name, (waiters = new Set()));
+      const set = waiters;
+      const done = () => {
+        clearTimeout(timer);
+        set.delete(done);
+        resolve(take());
+      };
+      const timer = setTimeout(done, timeoutMs);
       set.add(done);
     });
   }

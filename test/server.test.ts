@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 // Drives the built server over stdio, as a host would.
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -31,7 +32,7 @@ before(async () => {
     new StdioClientTransport({
       command: process.execPath,
       args: ["dist/server.js"],
-      env: { ...process.env, POPUI_HOME: home } as Record<string, string>,
+      env: { ...process.env, POPUI_HOME: home, POPUI_BROWSER: "none" } as Record<string, string>,
       stderr: "inherit",
     }),
   );
@@ -168,4 +169,27 @@ test("offers its skills to hosts that support MCP Skills", async () => {
   const { resources } = await client.listResources();
   const uris = resources.map((resource) => resource.uri).filter((uri) => uri.startsWith("skill://"));
   assert.deepEqual(uris.sort(), ["skill://popui-component/SKILL.md", "skill://popui/SKILL.md"]);
+});
+
+test("show with window opens a browser address and returns no inline view", async () => {
+  const shown = await call("popui_show", { name: "tone", window: true });
+  assert.match(text(shown), /Opened in a browser window/);
+  assert.equal(shown._meta?.popui, undefined, "a host that renders views must not draw it twice");
+
+  const url = text(shown).match(/wait (http:\/\/127\.0\.0\.1:\d+\/\S+?)`/)![1]!;
+  assert.match(await (await fetch(url)).text(), /id="view"/);
+
+  // A button pressed in the window ends the background wait command.
+  const command = text(shown).match(/`node "([^"]+)" wait /)![1]!;
+  const child = spawn(process.execPath, [command, "wait", url, "10"]);
+  let out = "";
+  child.stdout.on("data", (chunk) => (out += chunk));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await fetch(url.replace("/i/tone", "/message"), {
+    method: "POST",
+    body: JSON.stringify({ name: "tone", text: "Apply the tone." }),
+  });
+  const code = await new Promise((resolve) => child.on("close", resolve));
+  assert.equal(code, 0);
+  assert.deepEqual(JSON.parse(out).messages, ["Apply the tone."]);
 });

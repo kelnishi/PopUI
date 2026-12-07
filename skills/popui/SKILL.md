@@ -56,4 +56,13 @@ Only where the host has no subagents, read `popui-component` and call `popui_sav
 - `popui_save` returns syntax errors and forbidden imports. Pass them to the builder.
 - A component that compiles can fail when it renders. `popui_get` reports that as `renderError`; have the
   builder save a fix under the same name, and open views take the new build.
-- `popui_show` says when the host does not render MCP Apps. Tell the user instead of retrying.
+- A button's message goes to the chat box; some hosts ask the user to send it.
+
+## In a host that draws no panel
+
+A terminal or a coding session cannot draw the interface, so `popui_show` opens it in a browser window:
+by itself when no panel connects within a few seconds, or at once with `window: true`. State works the same.
+
+A window's buttons cannot reach the chat. The result of `popui_show` gives a `wait` command: run it as a
+background command and end your turn. It exits when the user presses a button, printing the message and
+the state. Do not hold a tool call open or poll `popui_get` for it.

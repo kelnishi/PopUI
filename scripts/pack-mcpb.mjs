@@ -9,7 +9,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const stage = path.join(root, "build", "mcpb");
 fs.mkdirSync(path.join(stage, "dist"), { recursive: true });
 
-for (const file of ["manifest.json", "dist/server.js", "dist/view.html"]) {
+for (const file of ["manifest.json", "dist/server.js", "dist/view.html", "dist/popout.html"]) {
   fs.copyFileSync(path.join(root, file), path.join(stage, file));
 }
 fs.copyFileSync(path.join(root, "Art/app.iconset/icon_512x512.png"), path.join(stage, "icon.png"));

@@ -7,10 +7,14 @@ session working on the code needs beyond it.
 ## Where the project is
 
 - **0.2.0 is on `modernize/mcp-apps`, unreleased.** `main` holds 0.1.2, an Electron app with a different architecture; `CHANGELOG.md` lists the differences.
-- **Verified in a stand-in host only.** `scripts/dev-host.mjs` frames the view under the specification's
-  sandbox and content security policy, and the view was checked there in Chromium and WebKit. It has not
-  been run in Claude Desktop, ChatGPT or VS Code. The first thing to confirm in a real host is that it
-  allows a view's repeated `popui_sync` calls, since `popui_set` reaching an open view depends on them.
+- **Seen in one real host.** Claude Desktop's chat draws a panel inline and takes the user's edits; it puts
+  a button's message in the chat box for the user to send. Unconfirmed there: `popui_set` updating an open
+  view, which depends on the host allowing the view's repeated `popui_sync` calls. ChatGPT and VS Code are
+  untested. `scripts/dev-host.mjs` is the stand-in host, checked in Chromium and WebKit.
+- **A host's declared capability is not evidence.** Claude Desktop draws views without declaring
+  `io.modelcontextprotocol/ui`, and the desktop app's Code tab draws none. `popui_show` therefore decides
+  by whether a view calls `popui_sync` (`sawHostView` in `src/server/server.ts`), and opens a browser
+  window (`src/server/popout.ts`) when none does.
 - **No native app, by decision.** Nothing here is signed or notarized. A request for a window outside the
   chat is answered by the host's `fullscreen` and `pip` display modes, which the view does not yet request.
 - **The Claude Code plugin needs `dist/`,** which is ignored by git, so a plugin installed straight from
