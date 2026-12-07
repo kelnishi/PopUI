@@ -49,6 +49,7 @@ test("lists the tools, with the view attached to show and sync hidden from the m
     "popui_set",
     "popui_show",
     "popui_sync",
+    "popui_wait",
   ]);
   const ui = (name: string) => (byName.get(name)?._meta as any)?.ui;
   assert.equal(ui("popui_show").resourceUri, "ui://popui/view.html");
@@ -192,4 +193,15 @@ test("show with window opens a browser address and returns no inline view", asyn
   const code = await new Promise((resolve) => child.on("close", resolve));
   assert.equal(code, 0);
   assert.deepEqual(JSON.parse(out).messages, ["Apply the tone."]);
+});
+
+test("a button pressed in an inline view ends popui_wait; with nobody waiting it is left to the chat", async () => {
+  const idle = await call("popui_sync", { name: "tone", instance: "v9", message: "Nobody hears this." });
+  assert.equal((idle.structuredContent as { delivered: boolean }).delivered, false);
+
+  const waiting = call("popui_wait", { name: "tone", timeout_s: 5 });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const pressed = await call("popui_sync", { name: "tone", instance: "v9", message: "Apply the tone." });
+  assert.equal((pressed.structuredContent as { delivered: boolean }).delivered, true);
+  assert.deepEqual(JSON.parse(text(await waiting)).messages, ["Apply the tone."]);
 });

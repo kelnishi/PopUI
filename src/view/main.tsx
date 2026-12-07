@@ -22,6 +22,8 @@ interface Payload {
   hasState: boolean;
   state?: unknown;
   code?: string;
+  /** In reply to a message: whether a waiting session took it. */
+  delivered?: boolean;
 }
 
 const PUSH_DELAY_MS = 150;
@@ -72,9 +74,18 @@ function useSharedState<T>(initial: T | (() => T)): [T, (next: T | ((prev: T) =>
   return [value, set];
 }
 
-/** Posts a chat message as the user, after the state it refers to has been delivered. */
+/**
+ * Sends a button's message, after the state it refers to has been delivered.
+ * A session waiting in popui_wait receives it directly. Otherwise it goes to
+ * the chat as the user, where some hosts hold it for the user to send.
+ */
 async function sendMessage(text: string): Promise<void> {
   await flush();
+  try {
+    if ((await sync({ message: String(text) }))?.delivered) return;
+  } catch (err) {
+    console.warn("[popui] message not delivered to the server", err);
+  }
   await app.sendMessage({ role: "user", content: [{ type: "text", text: String(text) }] });
 }
 

@@ -18,8 +18,8 @@ during the conversation, for the question at hand:
 - **The model makes the interface.** A control panel is a short spec; anything else is a React component.
 - **State is shared.** The user's edits reach the model, and the model's edits appear in the view the user
   is looking at, without a new frame.
-- **The interface can speak.** A Confirm button puts a message in the chat as the user; some hosts ask
-  the user to send it.
+- **The interface can speak.** A Confirm button's message goes straight to a model that is waiting for it
+  (`popui_wait`). With nobody waiting it goes to the chat as the user, where some hosts ask the user to send it.
 - **Interfaces persist.** Each is saved by name with its last state, and shows again in a later session.
 
 ## Tools
@@ -30,6 +30,7 @@ during the conversation, for the question at hand:
 | `popui_save` | Compiles and saves a TSX component under a name. Displays nothing. |
 | `popui_get` | Reads the state, including the user's edits; without a name, lists saved interfaces. |
 | `popui_set` | Merges a `patch` into the state, or replaces it. An open view updates in place. |
+| `popui_wait` | Holds until the user presses a button, then returns its message and the state. |
 
 A panel needs no code:
 
@@ -49,7 +50,7 @@ components.
 
 An interface is only worth showing if it is cheaper than the typing it replaces, so the design counts tokens:
 
-- **Four tool definitions, about 650 tokens,** are all a session carries until it uses PopUI. How to use it
+- **Five tool definitions, about 750 tokens,** are all a session carries until it uses PopUI. How to use it
   lives in two skills that load on demand: `popui` for the session, `popui-component` for whoever writes a
   component.
 - **A panel spec is about a hundred tokens.** A component is one to three thousand, so the `popui` skill

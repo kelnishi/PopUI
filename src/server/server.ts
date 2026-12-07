@@ -219,6 +219,7 @@ export function createServer(options: ServerOptions): McpServer {
         state: z.unknown().optional(),
         error: z.string().nullable().optional(),
         wait: z.boolean().optional(),
+        message: z.string().optional(),
       }),
       _meta: { ui: { resourceUri: VIEW_URI, visibility: ["app"] } },
     },
@@ -227,6 +228,32 @@ export function createServer(options: ServerOptions): McpServer {
       const reply = await sync(store, args);
       if (!reply) return failure(notFound(slug(args.name), store));
       return { content: [{ type: "text", text: "ok" }], structuredContent: reply };
+    },
+  );
+
+  server.registerTool(
+    "popui_wait",
+    {
+      title: "Wait for a button",
+      description:
+        "Wait for the user to press a button in an interface; returns its message and the state. " +
+        "With a shell, use the background command popui_show names instead.",
+      inputSchema: z.object({
+        name: z.string(),
+        timeout_s: z.number().min(1).max(600).optional().describe("Default 90."),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ name: rawName, timeout_s }): Promise<CallToolResult> => {
+      const name = slug(rawName);
+      if (!store.get(name)) return failure(notFound(name, store));
+      const messages = await store.takeMessages(name, (timeout_s ?? 90) * 1000);
+      const entry = store.get(name)!;
+      const report: Record<string, unknown> = { revision: entry.revision };
+      if (messages.length) report.messages = messages;
+      else report.note = "no button pressed";
+      if (entry.state !== undefined) report.state = entry.state;
+      return ok(JSON.stringify(report));
     },
   );
 

@@ -56,13 +56,18 @@ Only where the host has no subagents, read `popui-component` and call `popui_sav
 - `popui_save` returns syntax errors and forbidden imports. Pass them to the builder.
 - A component that compiles can fail when it renders. `popui_get` reports that as `renderError`; have the
   builder save a fix under the same name, and open views take the new build.
-- A button's message goes to the chat box; some hosts ask the user to send it.
+## Hearing a button
+
+A button's message reaches you two ways. If you are waiting, you get it directly; otherwise it goes to
+the chat box, where some hosts make the user send it.
+
+- **With a shell:** run the `wait` command `popui_show` names as a background command and end your turn.
+- **Without one:** after showing an interface that has buttons, call `popui_wait` and tell the user you are
+  waiting on the button. If it returns `no button pressed`, stop waiting and say so.
 
 ## In a host that draws no panel
 
 A terminal or a coding session cannot draw the interface, so `popui_show` opens it in a browser window:
 by itself when no panel connects within a few seconds, or at once with `window: true`. State works the same.
 
-A window's buttons cannot reach the chat. The result of `popui_show` gives a `wait` command: run it as a
-background command and end your turn. It exits when the user presses a button, printing the message and
-the state. Do not hold a tool call open or poll `popui_get` for it.
+A window's buttons cannot reach the chat, so wait for them as above. Do not poll `popui_get`.

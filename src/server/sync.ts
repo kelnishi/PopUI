@@ -12,6 +12,8 @@ export interface SyncArgs {
   state?: unknown;
   error?: string | null;
   wait?: boolean;
+  /** A button's message, offered to a session waiting in popui_wait. */
+  message?: string;
 }
 
 /** What a view needs to render an entry. The code is sent only when the view lacks it. */
@@ -43,6 +45,9 @@ export async function sync(
   store.touch(name, args.instance);
 
   if (args.error !== undefined) store.setError(name, args.error);
+  if (args.message !== undefined) {
+    return { ...payload(entry, false), delivered: store.deliver(name, args.message) };
+  }
   // A push from a view holding an older component describes a state the
   // current component may not accept, so it is dropped.
   if (args.push && args.build === entry.build) {

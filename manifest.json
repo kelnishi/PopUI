@@ -19,7 +19,8 @@
     { "name": "popui_show", "description": "Show an interface inline, from a panel spec or a saved name." },
     { "name": "popui_save", "description": "Compile and save a TSX component as an interface." },
     { "name": "popui_get", "description": "Read an interface's state, or list saved interfaces." },
-    { "name": "popui_set", "description": "Patch or replace an interface's state." }
+    { "name": "popui_set", "description": "Patch or replace an interface's state." },
+    { "name": "popui_wait", "description": "Wait for the user to press a button in an interface." }
   ],
   "compatibility": { "runtimes": { "node": ">=20" } }
 }

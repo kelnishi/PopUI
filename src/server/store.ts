@@ -206,6 +206,16 @@ export class Store {
     for (const waiter of [...(this.messageWaiters.get(name) ?? [])]) waiter();
   }
 
+  /**
+   * Hands a message to a session that is waiting for one, and reports whether
+   * one was. Nothing is queued: an inline view falls back to the host's chat.
+   */
+  deliver(name: string, text: string): boolean {
+    if (!this.messageWaiters.get(name)?.size) return false;
+    this.postMessage(name, text);
+    return true;
+  }
+
   /** Removes and returns the queued messages, waiting up to `timeoutMs` for the first. */
   takeMessages(name: string, timeoutMs = 0): Promise<string[]> {
     const take = () => this.messages.get(name)?.splice(0) ?? [];
